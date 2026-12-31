@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Nyår på en balkong — Trailer</title>
+<style>
+  @font-face { font-family: 'Lilita'; src: url('vendor/lilita.woff2') format('woff2'); }
+  @font-face { font-family: 'Nunito'; src: url('vendor/nunito.woff2') format('woff2'); font-weight: 400 900; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: #05060f;
+    color: #fff8e1;
+    font-family: 'Nunito', system-ui, sans-serif;
+    overflow: hidden;
+  }
+  .stage {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 40%, #171232 0%, #05060f 75%);
+  }
+  video {
+    width: 100%;
+    height: 100%;
+    max-width: 100vw;
+    max-height: 100vh;
+    object-fit: contain;
+    background: #000;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    background: radial-gradient(circle at 50% 45%, rgba(22,16,52,0.88), rgba(5,6,15,0.95));
+    transition: opacity 0.35s ease;
+    z-index: 5;
+    padding: 24px;
+    text-align: center;
+  }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  h1 {
+    font-family: 'Lilita', sans-serif;
+    font-size: clamp(2.4rem, 6vw, 5.2rem);
+    letter-spacing: 0.02em;
+    background: linear-gradient(180deg, #fffce6 0%, #ffd84d 55%, #e5900c 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 8px 24px rgba(0,0,0,0.75));
+  }
+  .sub {
+    font-size: clamp(1rem, 2vw, 1.4rem);
+    color: #dbe4ff;
+    font-weight: 800;
+  }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 8px; }
+  .btn {
+    cursor: pointer;
+    border: none;
+    border-radius: 18px;
+    padding: 18px 36px;
+    font-family: 'Lilita', sans-serif;
+    font-size: clamp(1.2rem, 2.4vw, 1.75rem);
+    text-decoration: none;
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+  }
+  .btn:hover { transform: scale(1.04); }
+  .btn:active { transform: scale(0.98); }
+  .btn-play {
+    background: linear-gradient(180deg, #ffe26a 0%, #f59f00 100%);
+    color: #140826;
+    box-shadow: 0 12px 36px rgba(255,216,77,0.35);
+  }
+  .btn-game {
+    background: rgba(255,255,255,0.1);
+    color: #fff8e1;
+    border: 2px solid rgba(255,216,77,0.55);
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <video id="vid" src="promo.mp4" playsinline controls preload="auto"></video>
+  <div class="overlay" id="overlay">
+    <h1>NYÅR PÅ EN BALKONG</h1>
+    <div class="sub">Kungsholmen · 6:e våningen · Officiell Trailer</div>
+    <div class="btn-row">
+      <button class="btn btn-play" id="playBtn">▶ SPELA TRAILER</button>
+      <a class="btn btn-game" href="./">→ TILL SPELET</a>
+    </div>
+  </div>
+</div>
+<script>
+  const vid = document.getElementById('vid');
+  const overlay = document.getElementById('overlay');
+  const stage = document.getElementById('stage');
+  const playBtn = document.getElementById('playBtn');
+
+  async function startTrailer() {
+    overlay.classList.add('hidden');
+    vid.currentTime = 0;
+    try {
+      if (stage.requestFullscreen && !document.fullscreenElement) {
+        await stage.requestFullscreen();
+      }
+    } catch {}
+    await vid.play();
+  }
+
+  playBtn.addEventListener('click', startTrailer);
+  vid.addEventListener('ended', () => {
+    playBtn.textContent = '↻ SPELA IGEN';
+    overlay.classList.remove('hidden');
+    try {
+      if (document.fullscreenElement) document.exitFullscreen();
+    } catch {}
+  });
+</script>
+</body>
+</html>

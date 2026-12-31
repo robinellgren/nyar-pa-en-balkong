@@ -47,7 +47,7 @@ function receive(m) {
   if (m.k === 'namn') { hooks.name?.(m.team, String(m.name).slice(0, 20)); return }
   if (m.k === 'bild') { const src = hooks.portrait(m.piece, m.color); if (src) link.send('a', { k: 'bild', piece: m.piece, color: m.color, src }); return }
   if (document.querySelector('#judge[open]')) return
-  if (m.k === 'smyg') { hooks.sly?.(m.team, m.spot); return }
+  if (m.k === 'smyg') { if (m.p && done.has(m.p)) return; done.add(m.p); hooks.sly?.(m.team, m.spot); return }
   if (m.k !== 'tryck') return
   if (!m.n) link.send('a', { k: 'ack', p: m.p })
   if (done.has(m.p)) return

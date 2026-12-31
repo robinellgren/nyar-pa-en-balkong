@@ -30,17 +30,26 @@ function press(x, more) {
 function message(title, text = '') { top.innerHTML = ''; drawnTop = ''; view.className = ''; view.innerHTML = `<div class="centre"><h2>${title}</h2><p>${text}</p></div>` }
 
 const taps = {}
-top.addEventListener('pointerdown', e => {
-  const s = e.target.closest('[data-s]'); if (!s || !link) return
+let holding
+function sneak(spot) {
+  const m = { k: 'smyg', team: me.team, spot, p: random(10) }
+  for (const ms of [0, 400, 1100]) setTimeout(() => link.send('h', m), ms)
+  buzz([15, 40, 15])
+}
+const release = () => clearTimeout(holding)
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, release)
+for (const area of [top, view]) area.addEventListener('pointerdown', e => {
+  const s = e.target.closest('[data-s]'); if (!s || !link || !st || st.lobby) return
+  release(); if (s.dataset.hold) holding = setTimeout(() => sneak(s.dataset.hold), 3000)
   const k = s.dataset.s, now = Date.now()
   taps[k] = (taps[k] ?? []).filter(t => now - t < 2500).concat(now)
-  if (taps[k].length === 5) { taps[k] = []; link.send('h', { k: 'smyg', team: me.team, spot: k }); buzz([15, 40, 15]) }
+  if (taps[k].length >= Number(s.dataset.n ?? 5)) { taps[k] = []; sneak(k) }
 })
 
 function drawTop(t) {
   if (st.lobby) { top.style.setProperty('--t', t.color); return }
   document.body.style.setProperty('--t', t.color)
-  const html = `<div data-s="sexa">${face(t)}</div><div class="me" data-s="etta"><strong>${esc(t.name)}</strong><div class="cash">${kr(t.cash)}</div></div><div class="bottles" data-s="flaska"><svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="${ICONS.bottle}"/></svg>${t.bottles}</div>`
+  const html = `<div data-s="sexa">${face(t)}</div><div class="me"><strong data-s="flaska">${esc(t.name)}</strong><div class="cash" data-s="etta">${kr(t.cash)}</div></div><div class="bottles" data-s="skumpa"><svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="${ICONS.bottle}"/></svg>${t.bottles}</div>`
   if (html !== drawnTop) top.innerHTML = drawnTop = html
 }
 
@@ -77,7 +86,7 @@ function idle(t) {
   const now = st.turn === null || st.turn === undefined ? null : st.teams[st.turn]
   const title = st.end ? `Ni kom ${t.place === 1 ? 'etta' : t.place === 2 ? 'tvåa' : t.place === 3 ? 'trea' : 'på plats ' + t.place}!` : now === t ? 'Er tur!' : 'Titta på TV:n'
   const text = st.end ? 'Gott nytt 2027!' : now === t ? 'Säg till domaren vad ni vill göra.' : now ? `${esc(now.name)} spelar.` : ''
-  view.innerHTML = `<div class="centre">${face(t)}<h2>${title}</h2><p>${text}</p>${t.items.length ? `<div class="bag">${t.items.map(i => `<span>${esc(i)}</span>`).join('')}</div>` : ''}</div>${st.end ? '' : '<button class="swap">Fel lag?</button>'}`
+  view.innerHTML = `<div class="centre"><div data-s="prat" data-n="3" data-hold="tjuv">${face(t)}</div><h2 data-s="disco">${title}</h2><p>${text}</p>${t.items.length ? `<div class="bag" data-s="dubblett">${t.items.map(i => `<span>${esc(i)}</span>`).join('')}</div>` : ''}</div>${st.end ? '' : '<button class="swap">Fel lag?</button>'}`
   const b = view.querySelector('.swap')
   if (b) b.onclick = () => { me.team = null; keep(); hello(true); draw() }
 }

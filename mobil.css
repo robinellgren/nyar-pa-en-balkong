@@ -50,3 +50,4 @@ label{display:grid;gap:8px;font:400 20px "Lilita One"}
 @media(orientation:landscape) and (max-height:480px){#top{min-height:0;padding-top:6px;padding-bottom:6px}#top img{width:40px;height:40px}#view{padding:14px 18px;gap:10px}.options{grid-template-columns:1fr 1fr}.hit{flex-direction:row}.hit b{width:52dvh}.centre img{width:80px;height:80px}}
 .swap{width:auto;align-self:center;min-height:44px;font-size:16px;padding:8px 18px;border-radius:14px;box-shadow:0 3px 0 var(--ink)}
 .mime{background:var(--t)!important;align-items:center;justify-content:center;text-align:center;padding:24px!important;gap:24px!important}.mime b{font:400 clamp(44px,15vw,84px)/1.02 "Lilita One";text-wrap:balance;overflow-wrap:anywhere}
+[data-s]{touch-action:manipulation}[data-s] img{pointer-events:none}

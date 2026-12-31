@@ -186,3 +186,5 @@ body:has(#stage .panel:not(.low,.away)) :is(.steps,.quip){visibility:hidden}
 .panel.away{align-self:end;width:auto;padding:0;background:none;border:0;box-shadow:none;overflow:visible;margin-bottom:12px}.panel.away>:not(.look){display:none}.panel.away .look{margin:0;background:var(--gold);font-size:23px;padding:14px 28px;border-radius:16px;box-shadow:0 5px 0 var(--ink)}
 .word{width:100%;min-height:96px;margin-top:16px;font-size:20px}.word.shown{font-size:40px;background:var(--gold)}.got{min-height:28px;margin-top:14px;font-size:19px}
 .floater{z-index:2}
+.felt{color:#7a24d6;font-weight:900}.flag.vault{background:var(--paper)}
+#stage>.toast{pointer-events:none}

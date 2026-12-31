@@ -251,16 +251,26 @@ function railing() {
   scene.add(b)
 
   const cols = ['#b9f0c0', '#ffffff', '#ffb3d4', '#f2384a', '#5a7dff', '#ffd34d']
-  for (const [x, z, n] of [[-20.5, -13.2, 6], [20.5, -13.2, 6], [-6, -13.6, 3], [6, -13.6, 3], [20.6, 0.4, 4], [-20.6, 14.4, 4], [20.4, 14.4, 5]]) for (let i = 0; i < n; i++) {
-    const s = srnd(0.38, 0.62), bl = ball(s, mat(cols[(i + Math.round(x + 40)) % 6], { roughness: 0.25 }), x + srnd(-0.8, 0.8), srnd(1.7, 2.9), z + srnd(-0.4, 0.4))
+  for (const [x, z, n] of [[-20.5, -13.2, 6], [20.5, -13.2, 6], [-6, -13.6, 3], [6, -13.6, 3], [20.6, 0.4, 4], [-20.6, 14.4, 4], [20.4, 14.4, 5]]) {
+    const bunch = new THREE.Group(); bunch.position.set(x, 2.3, z); scene.add(bunch)
+    spots['ballong' + CLUSTERS++] = { g: bunch, r: 1.5, up: 0 }
+    for (let i = 0; i < n; i++) {
+    const s = srnd(0.38, 0.62), bl = ball(s, mat(cols[(i + Math.round(x + 40)) % 6], { roughness: 0.25 }), srnd(-0.8, 0.8), srnd(-0.6, 0.6), srnd(-0.4, 0.4))
     bl.scale.y = 1.15
     const y = bl.position.y, ph = srnd(0, 6)
     bobbers.push(t => { bl.position.y = y + Math.sin(t * 1.2 + ph) * 0.09 })
-    scene.add(bl)
+    bunch.add(bl)
+    }
   }
 }
 
 const spots = {}, lampor = []
+export let CLUSTERS = 0
+export async function popBunch(k, now) {
+  const g = spots[k].g
+  if (!now) await tween(170, t => g.scale.setScalar(1 + t * 0.7))
+  g.visible = false
+}
 let discoLeft = 0
 export const disco = () => { discoLeft = 9 }
 export async function topple() { const g = spots.torn.glass; g.forEach(m => { m.userData.v = [rnd(-3, 3), rnd(1, 4), rnd(-3, 3)] }); await tween(900, () => g.forEach(m => { const v = m.userData.v; m.position.x += v[0] * 0.02; m.position.z += v[2] * 0.02; m.position.y = Math.max(0.05, m.position.y + v[1] * 0.02); v[1] -= 0.3; m.rotation.x += v[0] * 0.05; m.rotation.z += v[2] * 0.05 })) }
@@ -271,7 +281,7 @@ function furniture() {
   const glassM = new THREE.MeshStandardMaterial({ color: '#fff', transparent: true, opacity: 0.5, roughness: 0.05 }), bubbly = mat('#ffd76a', { emissive: '#ffb52e', emissiveIntensity: 0.5 })
 
   rug(-6.5, 7.6, 2.5, '#7c3fb0')
-  at(-7.6, 7.9, 0.35, ...sofa('#e8508f'))
+  spots.soffa = { r: 1.9, up: 0.7, g: at(-7.6, 7.9, 0.35, ...sofa('#e8508f')) }
   rug(4.6, 7.4, 2.4, '#2c6fb5')
   const tower = []
   for (let l = 0; l < 4; l++) for (let i = 0; i < 4 - l; i++) for (let j = 0; j < 4 - l; j++) {
@@ -291,14 +301,15 @@ function furniture() {
 
   const mirror = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.9, roughness: 0.18, flatShading: true, emissive: '#b48cff', emissiveIntensity: 0.35 })
   const disco = mesh(new THREE.IcosahedronGeometry(0.95, 4), mirror, -3, 4.6, -6.2, false)
-  spots.sexa = { g: disco, r: 1.15, up: 0 }
+  spots.sexa = { g: disco, r: 1.4, up: 0 }
   scene.add(disco, cyl(0.06, 0.06, 4.4, mat('#8f86c9', { metalness: 0.6, roughness: 0.3 }), -3, 0, -6.9, 8, false), cyl(0.05, 0.05, 0.9, mat('#8f86c9'), -3, 4.4, -6.55, 8, false)); spinners.push([disco, 0.8])
 
   const barrel = (x, z) => at(x, z, 0, cyl(0.85, 0.85, 1, mat('#4a4468', { metalness: 0.4 }), 0, 0, 0, 20), ...Array.from({ length: 5 }, (_, i) => { const c = cyl(0.16, 0.16, 1, mat(['#f2384a', '#ffd34d', '#2b8cff', '#ff7fb6', '#b9f0c0'][i]), Math.cos(i * 1.26) * 0.42, 0.7, Math.sin(i * 1.26) * 0.42, 10); c.rotation.z = Math.cos(i * 1.26) * -0.2; return c }))
   barrel(-11.5, -7); barrel(12.3, -7.2)
   at(8.9, -5.4, 0, cyl(1.3, 1.3, 0.12, mat('#fff'), 0, 1, 0, 30), cyl(0.1, 0.1, 1, mat('#1d1936'), 0, 0, 0), cyl(0.3, 0.22, 0.6, mat('#b8c4e8', { metalness: 0.7, roughness: 0.25 }), 0, 1.12, 0), cyl(0.09, 0.13, 0.8, mat('#2f7a4b'), 0.05, 1.4, 0, 12))
   const slippers = (x, z, c) => at(x, z, srnd(-0.5, 0.5), rbox(0.35, 0.16, 0.8, 0.07, mat(c), -0.25, 0, 0), rbox(0.35, 0.16, 0.8, 0.07, mat(c), 0.25, 0, 0.1), rbox(0.36, 0.28, 0.36, 0.1, mat(c), -0.25, 0, -0.22), rbox(0.36, 0.28, 0.36, 0.1, mat(c), 0.25, 0, -0.12))
-  slippers(-2.4, 2, '#5a7dff'); spots.etta = { g: slippers(-14.2, 1.9, '#f2384a'), r: 0.95, up: 0.2 }; slippers(14.3, 1.8, '#2fbf71'); slippers(2.6, -0.8, '#ffd34d'); slippers(14.2, -0.7, '#ff7fb6')
+  spots.toffla1 = { g: slippers(-2.4, 2, '#5a7dff'), r: 1, up: 0.2 }; spots.etta = { g: slippers(-14.2, 1.9, '#f2384a'), r: 1.2, up: 0.2 }
+  ;[[14.3, 1.8, '#2fbf71'], [2.6, -0.8, '#ffd34d'], [14.2, -0.7, '#ff7fb6']].forEach(([x, z, c], i) => { spots['toffla' + (i + 2)] = { g: slippers(x, z, c), r: 1, up: 0.2 } })
 
   spots.jackor = { r: 1.5, up: 0.6, g: at(-12.6, 5.4, 0.1, rbox(2.6, 0.6, 3.4, 0.15, mat('#fff'), 0, 0, 0), rbox(2.7, 0.3, 2.3, 0.12, mat('#5a7dff'), 0, 0.5, 0.5), ...[['#2a1745', -0.4, 0.2], ['#c0453b', 0.5, 0.6], ['#d9a441', 0, 1], ['#2fbf71', 0.4, -0.1]].map(([c, x, z]) => rbox(1.2, 0.35, 1, 0.15, mat(c), x, 0.75, z))) }
   at(-22.8, 7.2, 0, cyl(1.25, 1.25, 0.12, mat('#0f7a5a'), 0, 0.9, 0, 40), cyl(0.2, 0.7, 0.9, mat('#5c341f'), 0, 0, 0), ...Array.from({ length: 9 }, (_, i) => cyl(0.14, 0.14, 0.1 + (i % 3) * 0.1, mat(['#f2384a', '#fff', '#ffd34d'][i % 3]), Math.cos(i * 0.7), 1.02, Math.sin(i * 0.7), 14)))
@@ -610,7 +621,10 @@ export function spotAt(x, y) {
   return hits.filter(h => h[1] < 1).sort((a, b) => a[1] - b[1])[0]?.[0] ?? null
 }
 export const spotScreen = k => { const v = spotPoint(spots[k]).project(camera); return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight] }
-export const nudge = k => tween(260, t => spots[k].g.scale.setScalar(1 + Math.sin(t * Math.PI) * 0.16))
+export const nudge = k => {
+  const g = spots[k].g, y = g.userData.y ??= g.position.y
+  return tween(620, t => { const s = Math.sin(t * Math.PI); g.scale.setScalar(1 + s * 0.45); g.position.y = y + s * 0.9; g.rotation.z = Math.sin(t * Math.PI * 5) * 0.3 * (1 - t) })
+}
 export function project(id, up = 3) {
   const v = pawns[id].position.clone(); v.y += up; v.project(camera)
   return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]

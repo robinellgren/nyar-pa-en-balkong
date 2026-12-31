@@ -19,7 +19,7 @@ const ITEMS = {
   riggad: { name: 'Riggad tärning', text: 'Välj själv vad du slår.', price: 120 * K },
   tjuv: { name: 'Långa fingrar', text: 'Ta 100 000 kr från valfritt lag.', price: 80 * K },
 }
-let S = null, lobby = null, sly = null
+let S = null, lobby = null, sly = null, quiet = {}
 
 addEventListener('keydown', e => { if (document.querySelector('dialog[open]')) e.stopImmediatePropagation() }, true)
 const $ = s => document.querySelector(s)
@@ -123,7 +123,7 @@ function hud() {
   $('#teams').innerHTML = S.teams.map(t => `<div class="card ${t === active ? 'active' : ''}" data-team="${t.id}" style="--t:${t.color}"><img src="${t.img}" alt=""><div><strong>${esc(t.name)}</strong><div class="money">${kr(t.cash)}</div><div class="stuff"><span class="bottles">${icon('bottle')}${t.bottles}</span>${t.items.map(i => `<span class="item" title="${ITEMS[i].name}">${icon(i)}</span>`).join('')}</div></div><b class="key">${KEYS[t.id]}</b><b class="place">${r.findIndex(x => x.bottles === t.bottles && x.cash === t.cash) + 1}</b></div>`).join('')
   if (S.phase === 'finale') { $('#clock').innerHTML = '<strong>00:00</strong><span>Gott nytt 2027!</span>'; return }
   const p = Math.min(0.985, S.played / (S.minutes * 60 * K)), m = Math.floor((p * 240) / 5) * 5, h = 20 + Math.floor(m / 60)
-  $('#clock').innerHTML = `<strong>${h}:${String(m % 60).padStart(2, '0')}</strong><span>${S.last ? (S.last === 1 ? 'Sista varvet' : `${S.last} varv kvar`) + ', dubbla pengar' : 'Varv ' + (S.round + 1)}</span><span class="pot">${icon('bank')}${kr(S.pot)}</span>`
+  $('#clock').innerHTML = `<strong>${h}:${String(m % 60).padStart(2, '0')}</strong><span>${S.last ? (S.last === 1 ? 'Sista varvet' : `${S.last} varv kvar`) + ', dubbla pengar' : 'Varv ' + (S.round + 1)}</span><span class="pot">${icon('bank')}Banken ${kr(S.pot)}</span>`
 }
 
 function quip(t) {
@@ -215,18 +215,32 @@ function dock(t) {
     const use = k => {
       if (shut) return
       S.used ??= []
-      if (!k || S.used.includes(k)) return
+      if (!k) return
       if (k.startsWith('pawn')) { quip(S.teams[k.slice(4)]); return }
-      W.nudge(k)
+      if (S.used.includes(k)) { if (!k.startsWith('ballong')) { W.nudge(k); sfx.click(); toast('Någon har redan varit här', 1500) } return }
+      if (!k.startsWith('ballong')) W.nudge(k)
+      if (k.startsWith('toffla')) { sfx.click(); toast(pick(['Fel tofflor. Prova en annan färg.', 'De här luktar bara fot', 'Fel storlek. Prova ett annat par.']), 1700); return }
       if (k === 'dj') { W.disco(); sfx.disco(); return }
       S.used.push(k)
+      if (k === 'soffa') { pay(t, 30 * K); toast(`${t.name} hittade 30 000 kr och en gammal räka i soffan`, 2200); return }
+      if (k.startsWith('ballong')) {
+        const n = Number(k.slice(7)); S.lucky ??= shuffle([...Array(W.CLUSTERS).keys()]).slice(0, 2)
+        W.popBunch(k); sfx.pop()
+        if (n === S.lucky[0]) { pay(t, 100 * K); toast(`Det låg 100 000 kr i en ballong! ${t.name} jublar.`, 2400) }
+        else if (n === S.lucky[1]) toast(`Helium! ${t.name} måste prata med pipig röst till sin nästa tur.`, 3200)
+        else toast(pick(['Bara luft', 'Bara luft. Värden såg det där.', 'Pang. Grannen ringer störningsjouren.']), 1800)
+        return
+      }
       if (k === 'kyl') { pay(t, 50 * K); toast(`${t.name} hittade 50 000 kr i kylen`); return }
       if (k === 'torn') { W.topple(); sfx.crash(); S.pot -= pay(t, -50 * K, true); hud(); toast(`${t.name} rörde champagnetornet. Det kostar 50 000 kr.`, 2000); return }
       if (k === 'jackor') { if (t.items.length < 3) { const i = pick(Object.keys(ITEMS)); t.items.push(i); hud(); sfx.coin(); el.remove(); stopKeys(); resolve(dock(t)); toast(`${ITEMS[i].name} låg i en jackficka`) } else toast('Dina egna fickor är redan fulla'); return }
       const victim = k === 'etta' ? S.teams[(S.turn + 1) % S.teams.length] : t
-      victim.fix = k
+      victim.fix = k; sfx.disco(); feel()
     }
-    const stopKeys = () => { shut = true; sly = null; flag?.(); removeEventListener('keydown', key); $('#world').removeEventListener('pointerdown', rig) }
+    const feel = () => { const s = el.querySelector('.who span'); s.textContent = 'Något hände med tärningen…'; s.classList.add('felt') }
+    const hover = e => { $('#world').style.cursor = W.spotAt(e.clientX, e.clientY) ? 'pointer' : '' }
+    $('#world').addEventListener('pointermove', hover)
+    const stopKeys = () => { shut = true; sly = null; flag?.(); $('#world').removeEventListener('pointermove', hover); $('#world').style.cursor = ''; removeEventListener('keydown', key); $('#world').removeEventListener('pointerdown', rig) }
     $('#world').addEventListener('pointerdown', rig)
     sly = (id, k) => { if (id === t.id && ['sexa', 'etta', 'flaska'].includes(k)) use(k) }
     const key = e => { if (!e.repeat && (e.key === ' ' || e.key === 'Enter') && !document.querySelector('dialog[open]')) { e.preventDefault(); act('roll') } }
@@ -281,8 +295,10 @@ async function walk(t, steps) {
 
 function bottleFlag() {
   const flag = document.createElement('div'); flag.className = 'flag'; flag.textContent = 'Guldskumpan'; document.body.append(flag)
-  const stop = W.frames(() => { const [x, y] = W.projectNode(S.bottle, 4.6); flag.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)` })
-  return () => { stop(); flag.remove() }
+  const vault = document.createElement('div'); vault.className = 'flag vault'; vault.textContent = `Banken: ${kr(S.pot)}`; document.body.append(vault)
+  const node = NODES.findIndex(n => n.type === 'bank'), put = (el, [x, y], dx) => { el.style.transform = `translate(${x}px,${y}px) translate(${dx},-50%)` }
+  const stop = W.frames(() => { const b = W.projectNode(S.bottle, 4.6), v = W.projectNode(node, 0.4); put(flag, b, '-50%'); put(vault, [v[0], v[1] - 58], b[0] > v[0] ? '-88%' : '-12%') })
+  return () => { stop(); flag.remove(); vault.remove() }
 }
 const ROUTES = ['#ff7fbd', '#5fe0ff']
 async function fork(t, j, steps) {
@@ -308,6 +324,36 @@ async function bar(t) {
   if (t.items.length >= 3 || t.cash < 80 * K) return
   const v = await ask({ title: 'Baren', body: `Du har ${kr(t.cash)}. Vad får det lov att vara?`, icon: 'bar', tone: '#ff7fb6', options: [...Object.entries(ITEMS).map(([k, i]) => ({ html: `${icon(k)}<span>${i.name}</span>`, sub: `${i.text} ${kr(i.price)}`, value: k, disabled: t.cash < i.price })), { label: 'Inget, tack', value: null, primary: true }] })
   if (v) { pay(t, -ITEMS[v].price, true); t.items.push(v); sfx.coin(); hud() }
+}
+
+function banner(text) {
+  document.querySelectorAll('.ruling').forEach(x => x.remove())
+  const el = document.createElement('div'); el.className = 'ruling'; el.textContent = text
+  document.body.append(el); setTimeout(() => el.remove(), 3500)
+}
+function rested(key, ms) { const ok = Date.now() - (quiet[key] ?? 0) > ms; if (ok) quiet[key] = Date.now(); return ok }
+function pocket(id, k) {
+  const t = S?.teams[id]
+  if (!t || S.phase !== 'turn') return
+  const used = S.used ??= []
+  const once = key => !used.includes(key) && !!used.push(key)
+  if (k === 'prat') { if (rested('prat' + id, 7000)) quip(t); return }
+  if (k === 'disco') { if (rested('disco', 25000)) { W.disco(); sfx.disco() } return }
+  if (k === 'skumpa') {
+    if (once('skumpa')) { used.push('pant' + id); t.bottles++; hud(); sfx.big(); W.cheer(id); W.fireworks(1); banner(`${t.name} hittade en guldskumpa i mobilen!`); setTimeout(() => W.fireworks(0), 3000) }
+    else if (once('pant' + id)) { pay(t, K); banner(`${t.name} hittade en tom flaska. Pant: 1 000 kr.`) }
+    return
+  }
+  if (k === 'tjuv') {
+    if (!once('tjuv' + id)) return
+    const v = [...others(t)].sort((a, b) => b.cash - a.cash)[0], got = Math.min(50 * K, v.cash)
+    v.cash -= got; t.cash += got; hud(); sfx.sneak(); banner(`Någon snodde ${kr(got)} från ${v.name}. Vem?`); return
+  }
+  if (k === 'dubblett') {
+    if (!t.items.length || t.items.length >= 3 || !once('dubblett')) return
+    t.items.push(t.items.at(-1)); hud(); sfx.coin(); banner(`${t.name} kopierade en fuskgrej`); return
+  }
+  sly?.(id, k)
 }
 
 async function buyBottle(t) {
@@ -663,6 +709,7 @@ function begin(state) {
   S = state
   S.teams.forEach((t, i) => { t.id = i; t.img = W.portrait(t.piece, t.color); W.addPawn(i, t.piece, t.color, t.node) })
   rename = null; $('#setup').remove(); document.body.classList.add('playing')
+  S.used?.filter(k => k.startsWith('ballong')).forEach(k => W.popBunch(k, true))
   W.placeBottle(S.bottle, false); hud()
 }
 
@@ -678,7 +725,7 @@ function mobiles() {
 }
 function rules() {
   const d = $('#rules')
-  d.innerHTML = `<h2>Så spelar ni</h2><p>Flest guldskumpor vid tolvslaget vinner. Vid lika avgör pengarna. En guldskumpa kostar ${kr(PRICE)} och köps när ni går förbi den.</p><p>Efter varje varv spelar alla ett minispel om pengar. Spelet håller koll på tiden och säger till när det är två varv kvar.</p><p>Säg högt vad ni vill göra, så trycker domaren. Mobilen är bara till för hemligheter och snabba tryck.</p><p>Håll ett finger nära er knapp. När en blixt slår ner gäller det alla lag, även när det inte är er tur. Knappen är mobilen, eller bokstaven på ert lagkort. Läs innan ni trycker!</p><p>Ryktet säger att det går att klicka på fler saker på brädet än man tror, innan man slår tärningen. Tre av dem riggar slaget.</p><div class="legend">${Object.entries(TYPES).map(([, t], i) => `<div><span style="background:${t.color};color:${t.ink}">${icon(Object.keys(TYPES)[i])}</span><p><b>${t.name}</b>${t.text}</p></div>`).join('')}</div><button class="go">Stäng</button>`
+  d.innerHTML = `<h2>Så spelar ni</h2><p>Flest guldskumpor vid tolvslaget vinner. Vid lika avgör pengarna. En guldskumpa kostar ${kr(PRICE)} och köps när ni går förbi den.</p><p>Efter varje varv spelar alla ett minispel om pengar. Spelet håller koll på tiden och säger till när det är två varv kvar.</p><p>Säg högt vad ni vill göra, så trycker domaren. Mobilen är bara till för hemligheter och snabba tryck.</p><p>Håll ett finger nära er knapp. När en blixt slår ner gäller det alla lag, även när det inte är er tur. Knappen är mobilen, eller bokstaven på ert lagkort. Läs innan ni trycker!</p><p>Ryktet säger att det går att klicka på fler saker på brädet än man tror, innan man slår tärningen. Tre av dem riggar slaget. Mobilen har också hemliga ställen.</p><div class="legend">${Object.entries(TYPES).map(([, t], i) => `<div><span style="background:${t.color};color:${t.ink}">${icon(Object.keys(TYPES)[i])}</span><p><b>${t.name}</b>${t.text}</p></div>`).join('')}</div><button class="go">Stäng</button>`
   d.querySelector('.go').onclick = () => d.close()
   d.showModal()
 }
@@ -784,9 +831,7 @@ function rule(t, sign) {
   if (!verdict.open) return
   const what = g.bottle ? 'en guldskumpa' : kr(Math.abs(cash))
   sign > 0 ? sfx.coin() : sfx.lose()
-  document.querySelectorAll('.ruling').forEach(x => x.remove())
-  const el = document.createElement('div'); el.className = 'ruling'; el.textContent = `${REASONS[verdict.reason][sign > 0 ? 'give' : 'take'](t.name)} ${what}`
-  document.body.append(el); setTimeout(() => el.remove(), 3500)
+  banner(`${REASONS[verdict.reason][sign > 0 ? 'give' : 'take'](t.name)} ${what}`)
 }
 $('#clock').addEventListener('click', judge)
 addEventListener('keydown', e => { if (e.key.toLowerCase() === 'd' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.target.closest?.('input')) judge() })
@@ -812,10 +857,10 @@ await phones.start({
   },
   portrait: (piece, color) => W.PIECES.includes(piece) && COLORS.includes(color) ? (shots[piece + color] ??= W.portrait(piece, color)) : null,
   name: (i, name) => rename?.(i, name),
-  sly: (id, k) => sly?.(id, k),
+  sly: pocket,
   silenced: () => toast('Spelet är öppet i en annan flik. Mobilerna följer den.', 6000),
 })
 if (!phones.enabled) $('[data-m=mobiler]').remove()
 else phones.watch(() => { if (S) $('[data-m=mobiler]').textContent = `Mobiler ${phones.near()} av ${S.teams.length}` })
 setup()
-if (new URLSearchParams(location.search).has('test')) window.kuppen = { get S() { return S }, W, phones, GAMES, land, hud, blixt }
+if (new URLSearchParams(location.search).has('test')) window.kuppen = { get S() { return S }, W, phones, GAMES, land, hud, blixt, pocket }

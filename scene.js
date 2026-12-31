@@ -588,6 +588,11 @@ function moveCamera(dt, t) {
   camera.position.copy(cam.pos); camera.lookAt(cam.look)
 }
 export const follow = id => { cam.mode = 'follow'; cam.target = id }
+export function lookAtMap() {
+  const old = { mode: cam.mode, target: cam.target, low: cam.low, look: cam.wantLook.clone(), pos: cam.wantPos.clone() }
+  cam.mode = 'map'; cam.low = false
+  return () => { cam.mode = old.mode; cam.target = old.target; cam.low = old.low; cam.wantLook.copy(old.look); cam.wantPos.copy(old.pos) }
+}
 export const mapView = low => { cam.mode = 'map'; cam.low = low === true }
 export function projectNode(n, up = 0.4) {
   const v = new THREE.Vector3(NODES[n].x, up, NODES[n].z).project(camera)

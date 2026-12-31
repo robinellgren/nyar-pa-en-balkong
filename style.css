@@ -176,9 +176,11 @@ button.take{background:#ff8fa3;font-size:23px;padding:14px 28px}
 @media(max-width:900px){#setup .qr{display:none}}
 @media(min-width:901px) and (max-height:800px){.sheet .lead{display:none}.sheet{padding-block:18px;gap:14px}.entry img{width:54px;height:54px}.sheet h1{font-size:46px}#setup .qr{width:128px;height:128px}}
 #menu [data-m=domare]{background:var(--pink)}
-body:has(#stage .panel:not(.low)) :is(.steps,.quip){visibility:hidden}
+body:has(#stage .panel:not(.low,.away)) :is(.steps,.quip){visibility:hidden}
 .panel.low{align-self:end;width:auto;max-width:min(980px,100%);padding:16px 26px 22px;border-radius:26px}.panel.low h2{font-size:30px}.panel.low header p{margin-top:4px}.panel.low .buttons{margin-top:14px}.panel.low .buttons button{background:var(--b);padding:9px 20px}.panel.low small{opacity:1}
 .route{position:fixed;left:0;top:0;z-index:2;pointer-events:none;width:52px;height:34px;border-radius:50%;border:4px solid var(--b)}
 .route.goal{width:74px;height:50px;border-width:8px;animation:goal .7s ease-in-out infinite alternate}
 @keyframes goal{to{opacity:.45}}
 .flag{position:fixed;left:0;top:0;z-index:2;pointer-events:none;background:var(--gold);border:3px solid var(--ink);border-radius:12px;padding:4px 12px;font:400 19px/1.2 "Lilita One"}
+.look{margin:18px auto 0;font-size:16px;padding:8px 16px;border-radius:12px;box-shadow:0 3px 0 var(--ink)}
+.panel.away{align-self:end;width:auto;padding:0;background:none;border:0;box-shadow:none;overflow:visible;margin-bottom:12px}.panel.away>:not(.look){display:none}.panel.away .look{margin:0;background:var(--gold);font-size:23px;padding:14px 28px;border-radius:16px;box-shadow:0 5px 0 var(--ink)}

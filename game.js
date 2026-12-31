@@ -52,18 +52,25 @@ function panel(html, { tone = '#a04bff', wide } = {}) {
 const head = (title, body = '', ic) => `<header>${ic ? `<div class="badge">${icon(ic)}</div>` : ''}<h2>${title}</h2>${body ? `<p>${body}</p>` : ''}</header>`
 
 function ask({ title, body, icon: ic, tone, options = [{ label: 'Fortsätt' }], extra = '', wide, low }) {
+  const peek = S.phase === 'turn' && options.length > 1 && !low
   return new Promise(resolve => {
     const btns = options.map((o, i) => `<button data-i="${i}" class="${o.primary || options.length === 1 ? 'go' : ''}" ${o.disabled ? 'disabled' : ''} ${o.color ? `style="--b:${o.color}"` : ''}>${o.html || esc(o.label)}${o.sub ? `<small>${o.sub}</small>` : ''}</button>`).join('')
-    const el = panel(head(title, body, ic) + extra + `<div class="buttons ${options.length > 3 ? 'many' : ''}">${btns}</div>`, { tone, wide })
+    const el = panel(head(title, body, ic) + extra + `<div class="buttons ${options.length > 3 ? 'many' : ''}">${btns}</div>${peek ? '<button class="look" data-look>Se hela brädet</button>' : ''}`, { tone, wide })
     if (low) el.classList.add('low')
+    let back = null
+    const look = () => {
+      sfx.click(); document.activeElement?.blur()
+      if (back) { back(); back = null } else { const eye = W.lookAtMap(), flag = bottleFlag(); back = () => { eye(); flag() } }
+      el.classList.toggle('away', !!back); el.querySelector('[data-look]').textContent = back ? 'Tillbaka till valet' : 'Se hela brädet'
+    }
     const done = i => { removeEventListener('keydown', key); sfx.click(); el.remove(); resolve('value' in options[i] ? options[i].value : i) }
     const key = e => {
-      if (e.repeat) return
+      if (e.repeat || back) return
       const n = Number(e.key) - 1
       if (options[n] && !options[n].disabled && options.length > 1) done(n)
       if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest?.('input')) { const g = options.findIndex(o => o.primary); if (options.length === 1) done(0); else if (g >= 0 && !options[g].disabled) done(g); e.preventDefault() }
     }
-    el.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) done(Number(b.dataset.i)) })
+    el.addEventListener('click', e => { if (e.target.closest('[data-look]')) { look(); return } const b = e.target.closest('button[data-i]'); if (b) done(Number(b.dataset.i)) })
     setTimeout(() => addEventListener('keydown', key), 250)
   })
 }
@@ -189,10 +196,10 @@ function dock(t) {
     const steps = distance(t.node, S.bottle)
     el.innerHTML = `<div class="who"><img src="${t.img}" alt=""><div><strong>${esc(t.name)}</strong><span>${steps} steg till guldskumpan${t.woozy ? '. Yr, slår högst 3.' : ''}</span></div></div><div class="buttons"><button class="go" data-a="roll">Slå tärningen</button>${[...new Set(t.items)].map(i => `<button data-a="${i}">${icon(i)}<span>${ITEMS[i].name}<small>${ITEMS[i].text}</small></span></button>`).join('')}<button data-a="map">Se hela brädet</button></div>`
     $('#stage').append(el)
-    let map = false, shut = false
+    let map = false, shut = false, flag = null
     const act = async a => {
       sfx.click()
-      if (a === 'map') { map = !map; map ? W.mapView() : W.follow(t.id); el.querySelector('[data-a=map]').textContent = map ? 'Tillbaka' : 'Se hela brädet'; return }
+      if (a === 'map') { map = !map; if (map) { W.mapView(); flag = bottleFlag() } else { W.follow(t.id); flag?.(); flag = null } el.querySelector('[data-a=map]').textContent = map ? 'Tillbaka' : 'Se hela brädet'; return }
       if (shut) return
       stopKeys(); el.remove()
       if (a !== 'roll') { t.items.splice(t.items.indexOf(a), 1); hud() }
@@ -219,7 +226,7 @@ function dock(t) {
       const victim = k === 'etta' ? S.teams[(S.turn + 1) % S.teams.length] : t
       victim.fix = k
     }
-    const stopKeys = () => { shut = true; sly = null; removeEventListener('keydown', key); $('#world').removeEventListener('pointerdown', rig) }
+    const stopKeys = () => { shut = true; sly = null; flag?.(); removeEventListener('keydown', key); $('#world').removeEventListener('pointerdown', rig) }
     $('#world').addEventListener('pointerdown', rig)
     sly = (id, k) => { if (id === t.id && ['sexa', 'etta', 'flaska'].includes(k)) use(k) }
     const key = e => { if (!e.repeat && (e.key === ' ' || e.key === 'Enter') && !document.querySelector('dialog[open]')) { e.preventDefault(); act('roll') } }
@@ -272,6 +279,11 @@ async function walk(t, steps) {
   stop(); counter.remove()
 }
 
+function bottleFlag() {
+  const flag = document.createElement('div'); flag.className = 'flag'; flag.textContent = 'Guldskumpan'; document.body.append(flag)
+  const stop = W.frames(() => { const [x, y] = W.projectNode(S.bottle, 4.6); flag.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)` })
+  return () => { stop(); flag.remove() }
+}
 const ROUTES = ['#ff7fbd', '#5fe0ff']
 async function fork(t, j, steps) {
   const next = NODES[t.node].next
@@ -282,12 +294,12 @@ async function fork(t, j, steps) {
     const el = document.createElement('div'); el.className = n === goal[i] ? 'route goal' : 'route'; el.style.setProperty('--b', ROUTES[i]); document.body.append(el)
     return [el, n]
   }))
-  const flag = document.createElement('div'); flag.className = 'flag'; flag.textContent = 'Guldskumpan'; document.body.append(flag)
+  const flag = bottleFlag()
   const at = (el, [x, y]) => { el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)` }
-  const stop = W.frames(() => { marks.forEach(([el, n]) => at(el, W.projectNode(n))); at(flag, W.projectNode(S.bottle, 4.6)) })
+  const stop = W.frames(() => { marks.forEach(([el, n]) => at(el, W.projectNode(n))) })
   W.mapView(true)
   const to = await ask({ title: j.title, body: `${esc(t.name)} har ${steps} steg kvar.`, tone: t.color, low: true, options: next.map((n, i) => ({ label: j.names[n], sub: `Ni hamnar på ${TYPES[NODES[goal[i]].type].name}. ${distance(n, S.bottle) + 1} steg till guldskumpan.`, value: n, color: ROUTES[i] })) })
-  stop(); marks.forEach(([el]) => el.remove()); flag.remove()
+  stop(); marks.forEach(([el]) => el.remove()); flag()
   W.follow(t.id); await W.wait(450)
   return to
 }

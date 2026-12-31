@@ -54,7 +54,8 @@ function relay(url, topic, receive, status) {
   return {
     get ready() { return ready },
     publish(to, payload) { if (ready && ws.readyState === 1) ws.send(packet(48, [str(to), payload])) },
-    check() {
+    check(force) {
+      if (force && ready) { ready = false; status(); ws.onclose = null; ws.close(); dial(); return }
       if (!ready) { delay = 800; if (ws.readyState > 1) dial(); return }
       const mark = Date.now()
       try { ws.send(new Uint8Array([192, 0])) } catch {}
@@ -78,7 +79,12 @@ export async function openLink(roomKey, side, onMessage, onStatus = () => {}) {
   const status = () => onStatus(relays.filter(r => r.ready).length)
   const relays = []
   for (const url of RELAYS) relays.push(relay(url, base + side, receive, status))
-  const check = () => { if (document.visibilityState === 'visible') relays.forEach(r => r.check()) }
+  let hid = 0
+  const check = () => {
+    if (document.visibilityState !== 'visible') { hid = Date.now(); return }
+    const force = hid && Date.now() - hid > 8000; hid = 0
+    relays.forEach(r => r.check(force))
+  }
   document.addEventListener('visibilitychange', check); addEventListener('online', check); addEventListener('pageshow', check)
   return {
     get ready() { return relays.some(r => r.ready) },

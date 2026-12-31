@@ -4,9 +4,12 @@ import { ICONS } from './board.js'
 const $ = s => document.querySelector(s), view = $('#view'), top = $('#top')
 const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 const kr = n => n.toLocaleString('sv-SE') + ' kr'
-const room = location.hash.slice(1), STORE = 'kuppen-mobil-' + room.slice(0, 10)
+const LAST = 'kuppen-mobil-rum'
+const recall = () => { try { return localStorage.getItem(LAST) ?? '' } catch { return '' } }
+const room = validRoom(location.hash.slice(1)) ? location.hash.slice(1) : recall(), STORE = 'kuppen-mobil-' + room.slice(0, 10)
 const mem = (() => { try { return JSON.parse(localStorage.getItem(STORE)) ?? {} } catch { return {} } })()
 const me = { id: mem.id ?? random(12), team: mem.team ?? null }
+addEventListener('hashchange', () => location.reload())
 const pics = {}, asked = {}
 let st = null, heard = 0, drawn = '', drawnTop = '', pending = null, viewId = null, link = null, pumps = 0, sent = 0, typing = 0
 
@@ -74,7 +77,9 @@ function idle(t) {
   const now = st.turn === null || st.turn === undefined ? null : st.teams[st.turn]
   const title = st.end ? `Ni kom ${t.place === 1 ? 'etta' : t.place === 2 ? 'tvåa' : t.place === 3 ? 'trea' : 'på plats ' + t.place}!` : now === t ? 'Er tur!' : 'Titta på TV:n'
   const text = st.end ? 'Gott nytt 2027!' : now === t ? 'Säg till domaren vad ni vill göra.' : now ? `${esc(now.name)} spelar.` : ''
-  view.innerHTML = `<div class="centre">${face(t)}<h2>${title}</h2><p>${text}</p>${t.items.length ? `<div class="bag">${t.items.map(i => `<span>${esc(i)}</span>`).join('')}</div>` : ''}</div>`
+  view.innerHTML = `<div class="centre">${face(t)}<h2>${title}</h2><p>${text}</p>${t.items.length ? `<div class="bag">${t.items.map(i => `<span>${esc(i)}</span>`).join('')}</div>` : ''}</div>${st.end ? '' : '<button class="swap">Fel lag?</button>'}`
+  const b = view.querySelector('.swap')
+  if (b) b.onclick = () => { me.team = null; keep(); hello(true); draw() }
 }
 function button(v) {
   view.onclick = null; view.className = 'full'
@@ -114,6 +119,8 @@ function receive(m) {
 if (!validRoom(room)) message('Skanna QR-koden på TV:n', 'Den finns på startskärmen och under Mobiler i spelet.')
 else if (!possible()) message('Webbläsaren är för gammal', 'Öppna länken i Safari eller Chrome i stället.')
 else {
+  if (location.hash.slice(1) !== room) history.replaceState(null, '', '#' + room)
+  try { localStorage.setItem(LAST, room) } catch {}
   keep(); message('Letar efter TV:n', 'Spelet måste vara öppet på den stora skärmen.')
   link = await openLink(room, 'a', receive, n => { if (n) hello(true) })
   setInterval(() => hello(), 3000)

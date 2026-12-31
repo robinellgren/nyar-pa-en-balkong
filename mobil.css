@@ -48,3 +48,4 @@ label{display:grid;gap:8px;font:400 20px "Lilita One"}
 .peek .truth{display:none}.peek.open{background:var(--mint);color:var(--ink)}.peek.open .truth{display:block}.peek.open .cover{display:none}
 #lost{position:fixed;left:50%;translate:-50% 0;bottom:calc(18px + env(safe-area-inset-bottom));background:#ff4fa3;border:3px solid var(--ink);border-radius:16px;padding:10px 18px;font:400 19px "Lilita One";white-space:nowrap}
 @media(orientation:landscape) and (max-height:480px){#top{min-height:0;padding-top:6px;padding-bottom:6px}#top img{width:40px;height:40px}#view{padding:14px 18px;gap:10px}.options{grid-template-columns:1fr 1fr}.hit{flex-direction:row}.hit b{width:52dvh}.centre img{width:80px;height:80px}}
+.swap{width:auto;align-self:center;min-height:44px;font-size:16px;padding:8px 18px;border-radius:14px;box-shadow:0 3px 0 var(--ink)}

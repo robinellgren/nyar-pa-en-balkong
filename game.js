@@ -3,6 +3,12 @@ import { NODES, TYPES, ICONS, JUNCTIONS, BOTTLE_SPOTS, NEIGHBOUR, distance } fro
 import { QUESTIONS, STORIES, RED_REASONS, BLUE_REASONS, PITCH, CASES, QUIPS, decadent } from './content.js'
 import { sfx, toggleMute, isMuted } from './sound.js'
 import * as phones from './mobiler.js'
+import { validRoom } from './lank.js'
+
+if (matchMedia('(pointer:coarse) and (max-width:900px)').matches && !new URLSearchParams(location.search).has('tv')) {
+  const last = localStorage.getItem('kuppen-mobil-rum') ?? ''
+  if (validRoom(last)) location.replace('mobil.html#' + last)
+}
 
 const K = 1000, PRICE = 400 * K, SAVE = 'kuppen-v1'
 const COLORS = ['#ff4d6d', '#2b9dff', '#ffc531', '#2fd07f', '#b56bff', '#ff8a3d']
@@ -600,7 +606,7 @@ async function copy(b) {
 }
 function mobiles() {
   const d = $('#rules')
-  d.innerHTML = `<h2>Mobiler</h2><div class="join">${phones.qr()}<div><p>Skanna och välj lag. Det går att hoppa in när som helst.</p><button data-copy>Kopiera länk</button></div></div><div class="rows">${S.teams.map(t => `<div class="line">${tag(t)}<span class="what">${phones.has(t.id) ? 'Mobil ansluten' : 'Ingen mobil'}</span></div>`).join('')}</div><div class="buttons"><button class="go">Stäng</button></div>`
+  d.innerHTML = `<h2>Mobiler</h2><div class="join">${phones.qr()}<div><p>Skanna och välj lag. Det går att hoppa in, eller tillbaka, när som helst.</p><button data-copy>Kopiera länk</button></div></div><div class="rows">${S.teams.map(t => `<div class="line">${tag(t)}<span class="what">${phones.has(t.id) ? 'Mobil ansluten' : 'Ingen mobil'}</span></div>`).join('')}</div><div class="buttons"><button class="go">Stäng</button></div>`
   d.querySelector('.go').onclick = () => d.close()
   d.querySelector('[data-copy]').onclick = e => copy(e.currentTarget)
   d.showModal()
@@ -744,5 +750,6 @@ await phones.start({
   silenced: () => toast('Spelet är öppet i en annan flik. Mobilerna följer den.', 6000),
 })
 if (!phones.enabled) $('[data-m=mobiler]').remove()
+else phones.watch(() => { if (S) $('[data-m=mobiler]').textContent = `Mobiler ${phones.near()} av ${S.teams.length}` })
 setup()
 if (new URLSearchParams(location.search).has('test')) window.kuppen = { get S() { return S }, W, phones, GAMES, land, hud, blixt }

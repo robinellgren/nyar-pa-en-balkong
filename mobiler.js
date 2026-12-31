@@ -16,6 +16,7 @@ export function qr() {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`
   return `<svg class="qr" viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges" role="img" aria-label="QR-kod till mobilkontrollen"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#150c2e"/></svg>`
 }
+export const near = () => new Set([...phones.values()].filter(p => p.team !== null && Date.now() - p.at < LIVE).map(p => p.team)).size
 export function watch(fn) { watchers.add(fn); return () => watchers.delete(fn) }
 
 export function show(ids, make, press) {

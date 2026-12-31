@@ -51,10 +51,11 @@ function panel(html, { tone = '#a04bff', wide } = {}) {
 }
 const head = (title, body = '', ic) => `<header>${ic ? `<div class="badge">${icon(ic)}</div>` : ''}<h2>${title}</h2>${body ? `<p>${body}</p>` : ''}</header>`
 
-function ask({ title, body, icon: ic, tone, options = [{ label: 'Fortsätt' }], extra = '', wide }) {
+function ask({ title, body, icon: ic, tone, options = [{ label: 'Fortsätt' }], extra = '', wide, low }) {
   return new Promise(resolve => {
     const btns = options.map((o, i) => `<button data-i="${i}" class="${o.primary || options.length === 1 ? 'go' : ''}" ${o.disabled ? 'disabled' : ''} ${o.color ? `style="--b:${o.color}"` : ''}>${o.html || esc(o.label)}${o.sub ? `<small>${o.sub}</small>` : ''}</button>`).join('')
     const el = panel(head(title, body, ic) + extra + `<div class="buttons ${options.length > 3 ? 'many' : ''}">${btns}</div>`, { tone, wide })
+    if (low) el.classList.add('low')
     const done = i => { removeEventListener('keydown', key); sfx.click(); el.remove(); resolve('value' in options[i] ? options[i].value : i) }
     const key = e => {
       if (e.repeat) return
@@ -257,7 +258,7 @@ async function walk(t, steps) {
   while (steps > 0) {
     let to = NODES[t.node].next[0]
     const j = JUNCTIONS[t.node]
-    if (j) to = await ask({ title: j.title, body: `${steps} steg kvar att gå.`, tone: t.color, options: NODES[t.node].next.map(n => ({ label: j.names[n], sub: `${distance(n, S.bottle) + 1} steg till guldskumpan`, value: n })) })
+    if (j) to = await fork(t, j, steps)
     if (strike === steps) await blixt(t)
     sfx.hop(i++)
     await W.hop(t.id, to)
@@ -269,6 +270,26 @@ async function walk(t, steps) {
     if (to === S.bottle) await buyBottle(t)
   }
   stop(); counter.remove()
+}
+
+const ROUTES = ['#ff7fbd', '#5fe0ff']
+async function fork(t, j, steps) {
+  const next = NODES[t.node].next
+  const lines = next.map(n => { const l = []; for (let k = 0; k < 20; k++) { l.push(n); n = NODES[n].next[0] } return l })
+  const paths = lines.map((l, i) => { const end = l.findIndex(n => lines[1 - i].includes(n)); return end < 0 ? l : l.slice(0, end) })
+  const goal = lines.map(l => l[steps - 1])
+  const marks = paths.flatMap((l, i) => (l.includes(goal[i]) ? l : [...l, goal[i]]).map(n => {
+    const el = document.createElement('div'); el.className = n === goal[i] ? 'route goal' : 'route'; el.style.setProperty('--b', ROUTES[i]); document.body.append(el)
+    return [el, n]
+  }))
+  const flag = document.createElement('div'); flag.className = 'flag'; flag.textContent = 'Guldskumpan'; document.body.append(flag)
+  const at = (el, [x, y]) => { el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)` }
+  const stop = W.frames(() => { marks.forEach(([el, n]) => at(el, W.projectNode(n))); at(flag, W.projectNode(S.bottle, 4.6)) })
+  W.mapView(true)
+  const to = await ask({ title: j.title, body: `${esc(t.name)} har ${steps} steg kvar.`, tone: t.color, low: true, options: next.map((n, i) => ({ label: j.names[n], sub: `Ni hamnar på ${TYPES[NODES[goal[i]].type].name}. ${distance(n, S.bottle) + 1} steg till guldskumpan.`, value: n, color: ROUTES[i] })) })
+  stop(); marks.forEach(([el]) => el.remove()); flag.remove()
+  W.follow(t.id); await W.wait(450)
+  return to
 }
 
 async function bar(t) {
@@ -675,6 +696,7 @@ $('#menu').addEventListener('click', e => {
   if (a === 'ljud') { toggleMute(); b.textContent = isMuted() ? 'Ljud av' : 'Ljud på' }
   if (a === 'regler') rules()
   if (a === 'mobiler') mobiles()
+  if (a === 'domare') judge()
   if (a === 'slut' && S && !S.last) { S.hurry = true; b.textContent = 'Slutar snart'; b.disabled = true; toast('Två varv till efter det här') }
 })
 $('[data-m=ljud]').textContent = isMuted() ? 'Ljud av' : 'Ljud på'

@@ -581,14 +581,18 @@ tick.extra = new Set()
 function moveCamera(dt, t) {
   const wide = Math.max(1, 1.5 / camera.aspect)
   if (cam.mode === 'follow' && pawns[cam.target]) { const p = pawns[cam.target].position; cam.wantLook.set(p.x - 0.9, 1.4, p.z - 2.4); cam.wantPos.set(p.x - 0.9, 9.6 * wide, p.z + 13 * wide) }
-  if (cam.mode === 'map') { cam.wantLook.set(-7, 0, 1.4); cam.wantPos.set(-7, 40 * wide, 27 * wide) }
+  if (cam.mode === 'map') { const d = cam.low ? 1.06 : 1; cam.wantLook.set(-7, 0, cam.low ? 5.6 : 1.4); cam.wantPos.set(-7, 40 * wide * d, (cam.low ? 32 : 27) * wide * d) }
   if (cam.mode === 'view') { const a = Math.sin(t * 0.11) * 0.28; cam.wantLook.set(-3 + a * 6, 4.2, -14); cam.wantPos.set(-3 - Math.sin(a) * 34, 12.5, 24) }
   const k = 1 - Math.exp(-dt * (cam.mode === 'follow' ? 3.6 : 2.4))
   cam.pos.lerp(cam.wantPos, k); cam.look.lerp(cam.wantLook, k)
   camera.position.copy(cam.pos); camera.lookAt(cam.look)
 }
 export const follow = id => { cam.mode = 'follow'; cam.target = id }
-export const mapView = () => { cam.mode = 'map' }
+export const mapView = low => { cam.mode = 'map'; cam.low = low === true }
+export function projectNode(n, up = 0.4) {
+  const v = new THREE.Vector3(NODES[n].x, up, NODES[n].z).project(camera)
+  return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]
+}
 export const partyView = () => { cam.mode = 'view' }
 export const cameraMode = () => cam.mode
 export function focusPoint(p) { cam.mode = 'point'; cam.wantLook.set(p.x - 0.9, 1.6, p.z); cam.wantPos.set(p.x - 0.9, 7.5, p.z + 11.5) }

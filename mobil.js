@@ -3,13 +3,12 @@ import { ICONS } from './board.js'
 
 const $ = s => document.querySelector(s), view = $('#view'), top = $('#top')
 const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
-const tie = h => h.replace(/(\d) (?=\d{3} kr)/g, '$1\u00a0').replace(/(\d) kr/g, '$1\u00a0kr')
 const kr = n => n.toLocaleString('sv-SE') + ' kr'
 const room = location.hash.slice(1), STORE = 'kuppen-mobil-' + room.slice(0, 10)
 const mem = (() => { try { return JSON.parse(localStorage.getItem(STORE)) ?? {} } catch { return {} } })()
 const me = { id: mem.id ?? random(12), team: mem.team ?? null }
 const pics = {}, asked = {}
-let st = null, heard = 0, drawn = '', drawnTop = '', pending = null, openAt = 0, viewId = null, link = null, pumps = 0, sent = 0, typing = 0
+let st = null, heard = 0, drawn = '', drawnTop = '', pending = null, viewId = null, link = null, pumps = 0, sent = 0, typing = 0
 
 const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(me)) } catch {} }
 const pic = t => {
@@ -50,10 +49,10 @@ function draw() {
   document.body.style.setProperty('--t', t.color)
   if (st.lobby) { top.innerHTML = drawnTop = ''; paint('namn' + JSON.stringify([me.team, t.piece, !!pic(t)]), () => nameTeam(t)); const f = $('input'); if (f && document.activeElement !== f && Date.now() - typing > 1500 && f.value !== t.name) f.value = t.name; return }
   drawTop(t)
-  if (v?.id !== viewId) { viewId = v?.id ?? null; pumps = sent = 0; openAt = Date.now() + (v?.lock ?? 0); if (v?.shake) buzz(v.kind === 'knapp' ? [90, 50, 90] : 60) }
+  if (v?.id !== viewId) { viewId = v?.id ?? null; pumps = sent = 0; if (v?.shake) buzz(v.kind === 'knapp' ? [90, 50, 90] : 60) }
   if (pending && pending.v !== viewId) pending = null
   if (!v) paint('vila' + JSON.stringify([st.turn, st.end, t, !!pic(t)]), () => idle(t))
-  else paint(JSON.stringify(v), () => ({ val: choose, knapp: button, pumpa: pump, smyg: secret })[v.kind](v))
+  else paint(JSON.stringify(v), () => ({ knapp: button, pumpa: pump, smyg: secret })[v.kind](v))
 }
 function paint(key, fn) { if (key === drawn) return; drawn = key; view.className = ''; fn() }
 
@@ -73,23 +72,9 @@ function nameTeam(t) {
 function idle(t) {
   view.onclick = null
   const now = st.turn === null || st.turn === undefined ? null : st.teams[st.turn]
-  const title = st.end ? `Ni kom ${t.place === 1 ? 'etta' : t.place === 2 ? 'tvåa' : t.place === 3 ? 'trea' : 'på plats ' + t.place}!` : 'Titta på TV:n'
-  const text = st.end ? 'Gott nytt 2027!' : now === t ? 'Det är er tur.' : now ? `${esc(now.name)} spelar.` : ''
+  const title = st.end ? `Ni kom ${t.place === 1 ? 'etta' : t.place === 2 ? 'tvåa' : t.place === 3 ? 'trea' : 'på plats ' + t.place}!` : now === t ? 'Er tur!' : 'Titta på TV:n'
+  const text = st.end ? 'Gott nytt 2027!' : now === t ? 'Säg till domaren vad ni vill göra.' : now ? `${esc(now.name)} spelar.` : ''
   view.innerHTML = `<div class="centre">${face(t)}<h2>${title}</h2><p>${text}</p>${t.items.length ? `<div class="bag">${t.items.map(i => `<span>${esc(i)}</span>`).join('')}</div>` : ''}</div>`
-}
-function unlock() {
-  const left = openAt - Date.now(), id = viewId
-  if (left <= 0) return
-  view.classList.add('wait'); setTimeout(() => { if (viewId === id) view.classList.remove('wait') }, left)
-}
-function choose(v) {
-  view.innerHTML = tie(`<h2>${esc(v.title)}</h2>${v.text ? `<p>${esc(v.text)}</p>` : ''}<div class="options">${v.options.map((o, i) => `<button data-i="${i}" class="${v.picked === i ? 'on' : o.main ? 'main' : ''}" ${o.off ? 'disabled' : ''}>${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('')}</div>${v.note ? `<p>${esc(v.note)}</p>` : ''}`)
-  unlock()
-  view.onclick = e => {
-    const b = e.target.closest('[data-i]'); if (!b || b.disabled || Date.now() < openAt) return
-    view.querySelectorAll('[data-i]').forEach(x => x.classList.remove('on')); b.classList.add('on')
-    press(Number(b.dataset.i))
-  }
 }
 function button(v) {
   view.onclick = null; view.className = 'full'
@@ -104,12 +89,13 @@ function pump() {
 }
 function flush() { if (pumps > sent && viewId && link) { sent = pumps; link.send('h', { k: 'tryck', team: me.team, v: viewId, x: 0, n: pumps, p: random(10) }) } }
 function secret(v) {
-  view.innerHTML = `<h2>${esc(v.title)}</h2><p>${esc(v.text)}</p><button class="peek"><span class="cover">Håll in för att se</span><span class="truth">${esc(v.truth)}</span></button><div class="options"><button class="main" disabled>Jag har sett</button></div>`
-  const p = view.querySelector('.peek'), ok = view.querySelector('.main'), hide = () => p.classList.remove('open')
-  p.addEventListener('pointerdown', e => { e.preventDefault(); p.classList.add('open'); ok.disabled = false })
+  view.onclick = null
+  view.innerHTML = `<h2>${esc(v.title)}</h2><p>${esc(v.text)}</p><button class="peek"><span class="cover">Håll in för att se</span><span class="truth">${esc(v.truth)}</span></button>`
+  const p = view.querySelector('.peek'), hide = () => p.classList.remove('open')
+  let told = false
+  p.addEventListener('pointerdown', e => { e.preventDefault(); p.classList.add('open'); if (!told) { told = true; press(0) } })
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) p.addEventListener(ev, hide)
   p.addEventListener('contextmenu', e => e.preventDefault())
-  view.onclick = e => { if (e.target.closest('.main') && !ok.disabled) { press(0); ok.classList.add('on') } }
 }
 
 let lock = null

@@ -22,7 +22,6 @@ export function show(ids, make, press) {
   const mine = ids.map(id => { const v = { ...make(id), id: boot + '-' + ++count }; views.set(id, { v, press }); return [id, v] })
   pulse()
   return {
-    update(id, change) { const m = mine.find(x => x[0] === id); if (m) { Object.assign(m[1], change); pulse() } },
     close() { for (const [id, v] of mine) if (views.get(id)?.v === v) views.delete(id); pulse() },
   }
 }

@@ -24,7 +24,6 @@ const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 const icon = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${ICONS[k]}"/></svg>`
 const tag = t => `<span class="team" style="--t:${t.color}"><img src="${t.img}" alt="">${esc(t.name)}</span>`
 const plain = h => new DOMParser().parseFromString(String(h ?? ''), 'text/html').body.textContent
-const allFar = teams => teams.every(t => phones.has(t.id))
 const others = t => S.teams.filter(x => x !== t)
 const doubled = () => S.last > 0
 function deal(key, source) {
@@ -46,25 +45,11 @@ function panel(html, { tone = '#a04bff', wide } = {}) {
 }
 const head = (title, body = '', ic) => `<header>${ic ? `<div class="badge">${icon(ic)}</div>` : ''}<h2>${title}</h2>${body ? `<p>${body}</p>` : ''}</header>`
 
-const deciders = () => (S.phase === 'turn' && S.teams[S.turn] ? [S.teams[S.turn]] : S.teams)
-function ask({ title, body, icon: ic, tone, options = [{ label: 'Fortsätt' }], extra = '', wide, who = deciders(), mob = {}, ready }) {
+function ask({ title, body, icon: ic, tone, options = [{ label: 'Fortsätt' }], extra = '', wide }) {
   return new Promise(resolve => {
     const btns = options.map((o, i) => `<button data-i="${i}" class="${o.primary || options.length === 1 ? 'go' : ''}" ${o.disabled ? 'disabled' : ''} ${o.color ? `style="--b:${o.color}"` : ''}>${o.html || esc(o.label)}${o.sub ? `<small>${o.sub}</small>` : ''}</button>`).join('')
     const el = panel(head(title, body, ic) + extra + `<div class="buttons ${options.length > 3 ? 'many' : ''}">${btns}</div>`, { tone, wide })
-    let over = false
-    const done = i => { if (over) return; over = true; removeEventListener('keydown', key); far.close(); sfx.click(); el.remove(); resolve('value' in options[i] ? options[i].value : i) }
-    const set = new Set()
-    const far = phones.show(who.map(t => t.id), () => ({
-      kind: 'val', title: plain(mob.title ?? title), text: plain(mob.body ?? body), lock: options.length === 1 && who.length > 1 ? 1800 : 500,
-      options: options.map(o => ({ label: plain(o.html || esc(o.label)), sub: plain(o.sub), off: !!o.disabled, main: !!(o.primary || options.length === 1) })),
-    }), (id, i) => {
-      if (!options[i] || options[i].disabled) return
-      if (!ready) { done(i); return }
-      set.add(id); far.update(id, { picked: 0, note: 'Väntar på de andra' }); sfx.click()
-      const on = who.filter(t => phones.has(t.id))
-      el.querySelector('.go').textContent = `${options[0].label} (${set.size} av ${on.length})`
-      if (on.every(t => set.has(t.id))) done(0)
-    })
+    const done = i => { removeEventListener('keydown', key); sfx.click(); el.remove(); resolve('value' in options[i] ? options[i].value : i) }
     const key = e => {
       if (e.repeat) return
       const n = Number(e.key) - 1
@@ -76,34 +61,17 @@ function ask({ title, body, icon: ic, tone, options = [{ label: 'Fortsätt' }], 
   })
 }
 
-function grid({ title, body, icon: ic, tone, teams, options, confirm, extra = '', start, mob = {} }) {
+function grid({ title, body, icon: ic, tone, teams, options, confirm, extra = '', start }) {
   return new Promise(resolve => {
-    const hand = teams.map(() => false), byPhone = teams.map(() => false)
-    const away = i => !hand[i] && (byPhone[i] || phones.has(teams[i].id))
-    const v = teams.map((t, i) => start && !away(i) ? start(t, i) : null)
+    const v = teams.map((t, i) => start ? start(t, i) : null)
     const el = panel('', { tone, wide: true })
-    let over = false, timer
-    const finish = () => { if (over) return; over = true; clearTimeout(timer); off(); far.close(); el.remove(); resolve(v) }
     const draw = () => {
-      el.innerHTML = head(title, body, ic) + extra + '<div class="rows">' + teams.map((t, i) => `<div class="line">${tag(t)}${away(i) ? `<span class="what">${v[i] === null ? 'Väljer på mobilen' : 'Klar'}</span><div class="choices"><button data-hand="${i}">Välj här</button></div>` : `<div class="choices">${options(t, i).map((o, j) => `<button data-r="${i}" data-j="${j}" class="${v[i] === o.value ? 'on' : ''}" ${o.disabled ? 'disabled' : ''}>${o.label}</button>`).join('')}</div>`}</div>`).join('') + `</div><div class="buttons"><button class="go" data-ok ${v.some(x => x === null) ? 'disabled' : ''}>${confirm}</button></div>`
+      el.innerHTML = head(title, body, ic) + extra + '<div class="rows">' + teams.map((t, i) => `<div class="line">${tag(t)}<div class="choices">${options(t, i).map((o, j) => `<button data-r="${i}" data-j="${j}" class="${v[i] === o.value ? 'on' : ''}" ${o.disabled ? 'disabled' : ''}>${o.label}</button>`).join('')}</div></div>`).join('') + `</div><div class="buttons"><button class="go" data-ok ${v.some(x => x === null) ? 'disabled' : ''}>${confirm}</button></div>`
     }
-    const far = phones.show(teams.map(t => t.id), id => {
-      const i = teams.findIndex(t => t.id === id), t = teams[i]
-      return { kind: 'val', lock: 400, title: plain(mob.title?.(t, i) ?? title), text: plain(mob.body?.(t, i) ?? body), options: options(t, i).map((o, j) => ({ label: mob.labels?.[j] ?? plain(o.label), off: !!o.disabled })) }
-    }, (id, j) => {
-      const i = teams.findIndex(t => t.id === id), o = options(teams[i], i)[j]
-      if (over || !o || o.disabled) return
-      hand[i] = false; byPhone[i] = true; v[i] = o.value; sfx.click()
-      far.update(id, { picked: j, note: 'Klart. Ni kan ändra er tills alla har valt.' }); draw()
-      clearTimeout(timer)
-      if (v.every(x => x !== null) && byPhone.every(Boolean)) timer = setTimeout(finish, 1300)
-    })
-    const off = phones.watch(draw)
     el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return
       sfx.click()
-      if ('ok' in b.dataset) { finish(); return }
-      if (b.dataset.hand) { const i = Number(b.dataset.hand); clearTimeout(timer); hand[i] = true; byPhone[i] = false; v[i] = start ? start(teams[i], i) : null; draw(); return }
+      if ('ok' in b.dataset) { el.remove(); resolve(v); return }
       const i = Number(b.dataset.r); v[i] = options(teams[i], i)[Number(b.dataset.j)].value; draw()
     })
     draw()
@@ -183,12 +151,10 @@ async function chooseTeam(t, title, body, tone, ic) {
   if (list.length === 1) return list[0]
   return ask({ title, body, tone, icon: ic, options: list.map(o => ({ html: tag(o), sub: kr(o.cash), value: o })) })
 }
-async function fingers({ title, body, icon: ic, tone, teams, max, labels, extra, confirm = 'Visa resultatet', mob = {} }) {
-  const options = () => Array.from({ length: max }, (_, i) => ({ label: labels ? labels[i] : i + 1, value: i }))
-  if (allFar(teams)) return grid({ title, body: mob.tv ?? body, icon: ic, tone, extra, teams, confirm, options, mob })
+async function fingers({ title, body, icon: ic, tone, teams, max, labels, extra, confirm = 'Visa resultatet' }) {
   await ask({ title, body, icon: ic, tone, extra, options: [{ label: 'Räkna ner från tre' }] })
   await countIn()
-  return grid({ title: 'Vad visade ni?', body: 'Tryck in vad varje lag höll upp.', tone, icon: ic, teams, confirm, options, mob })
+  return grid({ title: 'Vad visade ni?', body: 'Tryck in vad varje lag höll upp.', tone, icon: ic, teams, confirm, options: () => Array.from({ length: max }, (_, i) => ({ label: labels ? labels[i] : i + 1, value: i })) })
 }
 const results = rows => `<div class="rows">${rows.map(([t, text, d]) => `<div class="line">${tag(t)}<span class="what">${text}</span><b class="${d > 0 ? 'plus' : d < 0 ? 'minus' : ''}">${d ? (d > 0 ? '+' : '−') + kr(Math.abs(d)) : '0 kr'}</b></div>`).join('')}</div>`
 
@@ -219,7 +185,7 @@ function dock(t) {
     let map = false, shut = false
     const act = async a => {
       sfx.click()
-      if (a === 'map') { map = !map; map ? W.mapView() : W.follow(t.id); el.querySelector('[data-a=map]').textContent = map ? 'Tillbaka' : 'Se hela brädet'; far.update(t.id, { options: choices() }); return }
+      if (a === 'map') { map = !map; map ? W.mapView() : W.follow(t.id); el.querySelector('[data-a=map]').textContent = map ? 'Tillbaka' : 'Se hela brädet'; return }
       if (shut) return
       stopKeys(); el.remove()
       if (a !== 'roll') { t.items.splice(t.items.indexOf(a), 1); hud() }
@@ -246,11 +212,8 @@ function dock(t) {
       const victim = k === 'etta' ? S.teams[(S.turn + 1) % S.teams.length] : t
       victim.fix = k
     }
-    const stopKeys = () => { shut = true; far.close(); sly = null; removeEventListener('keydown', key); $('#world').removeEventListener('pointerdown', rig) }
+    const stopKeys = () => { shut = true; sly = null; removeEventListener('keydown', key); $('#world').removeEventListener('pointerdown', rig) }
     $('#world').addEventListener('pointerdown', rig)
-    const keys = ['roll', ...new Set(t.items), 'map']
-    const choices = () => keys.map(a => a === 'roll' ? { label: 'Slå tärningen', main: true } : a === 'map' ? { label: map ? 'Tillbaka' : 'Se hela brädet' } : { label: ITEMS[a].name, sub: ITEMS[a].text })
-    const far = phones.show([t.id], () => ({ kind: 'val', title: 'Er tur!', text: `${steps} steg till guldskumpan${t.woozy ? '. Ni är yra och slår högst 3.' : '.'}`, shake: true, lock: 500, options: choices() }), (id, i) => { if (keys[i]) act(keys[i]) })
     sly = (id, k) => { if (id === t.id && ['sexa', 'etta', 'flaska'].includes(k)) use(k) }
     const key = e => { if (!e.repeat && (e.key === ' ' || e.key === 'Enter') && !document.querySelector('dialog[open]')) { e.preventDefault(); act('roll') } }
     el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) act(b.dataset.a) })
@@ -348,7 +311,7 @@ async function suitcase(t) {
   await secret(t, 'Du hittade en väska', c.label, `${esc(t.name)} kikar i smyg. Sedan försöker ni lura ett annat lag att köpa den, eller att låta bli.`)
   const v = await chooseTeam(t, 'Vem vill ni lura?', `${esc(t.name)} väljer ett lag som får köpa väskan för 150 000 kr utan att veta vad som ligger i.`, '#a04bff', 'ljug')
   const price = Math.min(150 * K, v.cash)
-  const buy = await ask({ title: 'Sälj in väskan', body: `${esc(t.name)} berättar vad som finns i väskan. ${esc(v.name)} får ställa frågor och bestämmer sedan. ${pick(PITCH)}`, icon: 'ljug', tone: '#a04bff', extra: '<div class="facts two"><div><b>Vill man ha</b>sedlar, finsprit eller en guldskumpa</div><div><b>Vill man slippa</b>tofflor, smutstvätt, dynamit eller polisen</div></div>', who: [v], mob: { title: 'Köpa väskan?', body: `${esc(t.name)} säljer den för ${kr(price)}. Fråga ut dem.` }, options: [{ html: `${esc(v.name)} köper`, sub: kr(price), value: true }, { html: `${esc(v.name)} nobbar`, sub: `${esc(t.name)} behåller väskan`, value: false }] })
+  const buy = await ask({ title: 'Sälj in väskan', body: `${esc(t.name)} berättar vad som finns i väskan. ${esc(v.name)} får ställa frågor och bestämmer sedan. ${pick(PITCH)}`, icon: 'ljug', tone: '#a04bff', extra: '<div class="facts two"><div><b>Vill man ha</b>sedlar, finsprit eller en guldskumpa</div><div><b>Vill man slippa</b>tofflor, smutstvätt, dynamit eller polisen</div></div>', options: [{ html: `${esc(v.name)} köper`, sub: kr(price), value: true }, { html: `${esc(v.name)} nobbar`, sub: `${esc(t.name)} behåller väskan`, value: false }] })
   await countIn(['Öppna…', c.shout], 1100)
   good ? sfx.win() : c.cash ? sfx.bang() : sfx.lose()
   const owner = buy ? v : t
@@ -365,8 +328,9 @@ function secret(t, title, text, intro) {
     let over = false
     const end = () => { if (over) return; over = true; far.close(); sfx.click(); el.remove(); resolve() }
     const el = panel('')
-    const far = phones.show([t.id], () => ({ kind: 'smyg', title, text: plain(intro), truth: text, lock: 300, shake: true }), end)
+    const far = phones.show([t.id], () => ({ kind: 'smyg', title, text: plain(intro), truth: text, shake: true }), () => { const b = el.querySelector('[data-seen]'); if (b) b.disabled = false })
     const here = () => {
+      far.close()
       el.innerHTML = head(title, `${intro} Alla andra tittar bort!`, 'ljug') + `<button class="peek"><span class="cover">Håll in för att se</span><span class="truth">${text}</span></button><div class="buttons"><button class="go" disabled>Jag har sett</button></div>`
       const p = el.querySelector('.peek'), ok = el.querySelector('.go')
       const hide = () => p.classList.remove('open')
@@ -376,8 +340,9 @@ function secret(t, title, text, intro) {
       ok.addEventListener('click', end)
     }
     if (!phones.has(t.id)) { here(); return }
-    el.innerHTML = head(title, `${intro} Kolla mobilen, ${esc(t.name)}.`, 'ljug') + '<div class="buttons"><button>Visa här i stället</button></div>'
-    el.querySelector('button').addEventListener('click', here)
+    el.innerHTML = head(title, `${intro} Kolla mobilen, ${esc(t.name)}.`, 'ljug') + '<div class="buttons"><button class="go" data-seen disabled>De har sett</button><button data-here>Visa här i stället</button></div>'
+    el.querySelector('[data-seen]').addEventListener('click', end)
+    el.querySelector('[data-here]').addEventListener('click', here)
   })
 }
 
@@ -385,7 +350,7 @@ async function story(t) {
   const topic = deal('story', STORIES), lie = Math.random() < 0.5
   await secret(t, 'Sanning eller lögn', lie ? 'Du ska LJUGA. Hitta på allt.' : 'Du ska säga SANNINGEN.', `${esc(t.name)} ska strax berätta om ${topic}. Här står det i smyg om ni ska ljuga eller tala sanning.`)
   const list = others(t)
-  const votes = await grid({ title: `Berätta om ${topic}`, body: `${esc(t.name)} har ungefär 30 sekunder. Sedan röstar de andra samtidigt: tumme upp för sant, tumme ner för lögn.`, icon: 'ljug', tone: '#a04bff', teams: list, confirm: 'Avslöja', mob: { title: () => 'Sant eller lögn?', body: () => `${esc(t.name)} berättar om ${topic}. Lyssna klart först.` }, options: () => [{ label: 'Sant', value: false }, { label: 'Lögn', value: true }] })
+  const votes = await grid({ title: `Berätta om ${topic}`, body: `${esc(t.name)} har ungefär 30 sekunder. Sedan röstar de andra samtidigt: tumme upp för sant, tumme ner för lögn.`, icon: 'ljug', tone: '#a04bff', teams: list, confirm: 'Avslöja', options: () => [{ label: 'Sant', value: false }, { label: 'Lögn', value: true }] })
   await countIn(['Det var…', lie ? 'Lögn!' : 'Sant!'], 1100)
   const rows = []
   let earned = 0
@@ -400,7 +365,7 @@ async function heist(t) {
   const v = await chooseTeam(t, 'Vem ska rånas?', 'Ni planerar en kupp mot ett annat lag.', '#1c1830', 'kupp')
   const plan = await ask({ title: 'Välj plan', body: `${esc(v.name)} har ${kr(v.cash)} och gömmer pengarna i ett av skåpen. Du ska välja ett annat skåp än det vakten står vid.`, icon: 'kupp', tone: '#1c1830', options: [{ label: 'Smyg in', sub: 'Tre skåp, 100 000 kr', value: [3, 100 * K] }, { label: 'Spräng dörren', sub: 'Två skåp, 250 000 kr', value: [2, 250 * K] }] })
   const [n, loot] = plan
-  const f = await fingers({ title: 'Upp med fingrarna', body: `Båda lagen håller upp ${n === 3 ? 'ett, två eller tre' : 'ett eller två'} fingrar på tre. Samma antal betyder att vakten tar dig. Olika antal betyder att pengarna är dina.`, icon: 'kupp', tone: '#1c1830', teams: [t, v], max: n, confirm: 'Öppna skåpet', mob: { tv: 'Båda lagen väljer skåp på mobilen. Samma skåp betyder att vakten tar tjuven. Olika skåp betyder att pengarna är borta.', title: x => (x === t ? 'Vilket skåp tömmer ni?' : 'Vilket skåp vaktar ni?'), body: x => (x === t ? `Undvik det som ${esc(v.name)} vaktar.` : `Gissa var ${esc(t.name)} slår till.`), labels: ['Skåp 1', 'Skåp 2', 'Skåp 3'] } })
+  const f = await fingers({ title: 'Upp med fingrarna', body: `Båda lagen håller upp ${n === 3 ? 'ett, två eller tre' : 'ett eller två'} fingrar på tre. Samma antal betyder att vakten tar dig. Olika antal betyder att pengarna är dina.`, icon: 'kupp', tone: '#1c1830', teams: [t, v], max: n, confirm: 'Öppna skåpet' })
   if (f[0] === f[1]) { const d = move(t, v, 75 * K); t.klant++; sfx.lose(); W.sulk(t.id); await ask({ title: 'Larmet går!', body: `${esc(t.name)} åker fast och betalar ${kr(d)} till ${esc(v.name)}.`, icon: 'kupp', tone: '#f2384a' }) }
   else { const d = move(v, t, loot); sfx.win(); W.cheer(t.id); await ask({ title: 'Kuppen lyckades!', body: `${esc(t.name)} kommer undan med ${kr(d)} från ${esc(v.name)}.`, icon: 'kupp', tone: '#2fbf71' }) }
 }
@@ -423,7 +388,7 @@ const CARDS = [
   { t: 'Lite liten balkong, va?', b: 'Du klagar på balkongen. Värden bötfäller dig 100 000 kr.', f: t => { S.pot -= pay(t, -100 * K); t.klant++ } },
   { t: 'Du tog fel tofflor', b: 'Alla andra kräver 40 000 kr var för att få tillbaka sina.', f: t => { others(t).forEach(o => move(t, o, 40 * K)); t.klant++ } },
   { t: 'Du fyller år vid midnatt', b: 'Säger du. Alla ger dig 50 000 kr.', f: t => others(t).forEach(o => move(o, t, 50 * K)) },
-  { t: 'Polisen knackar på', b: 'På tre pekar alla på det lag som ser mest skyldigt ut. Flest fingrar ger 100 000 kr i böter till banken.', f: async () => { await countIn(); const v = await ask({ title: 'Vilka fick flest fingrar?', who: [], icon: 'chans', tone: '#2fbf71', options: S.teams.map(o => ({ html: tag(o), value: o })) }); S.pot -= pay(v, -100 * K); v.klant++ } },
+  { t: 'Polisen knackar på', b: 'På tre pekar alla på det lag som ser mest skyldigt ut. Flest fingrar ger 100 000 kr i böter till banken.', f: async () => { await countIn(); const v = await ask({ title: 'Vilka fick flest fingrar?', icon: 'chans', tone: '#2fbf71', options: S.teams.map(o => ({ html: tag(o), value: o })) }); S.pot -= pay(v, -100 * K); v.klant++ } },
   { t: 'Robin Hood på balkongen', b: 'Det rikaste laget ger 100 000 kr till det fattigaste.', f: () => { const l = [...S.teams].sort((a, b) => b.cash - a.cash); move(l[0], l.at(-1), 100 * K) } },
   { t: 'För mycket bubbel', b: 'Du är yr. Nästa slag blir högst 3.', f: t => { t.woozy = true } },
   { t: 'Guldskumpan rullar iväg', b: 'Den stod visst inte så stadigt.', f: async t => { await moveBottle(); W.follow(t.id) } },
@@ -432,7 +397,7 @@ const CARDS = [
   { t: 'Genväg på dansgolvet', b: 'Du dansar fram tills det bara är tre steg kvar till guldskumpan.', f: async t => { const o = NODES.filter(n => distance(n.id, S.bottle) === 3); t.node = pick(o).id; await W.teleport(t.id, t.node) } },
   { t: 'Förväxlingen', b: 'Du byter plats med ett annat lag.', f: async t => { const v = pick(others(t)), a = t.node; t.node = v.node; v.node = a; await Promise.all([W.teleport(t.id, t.node), W.teleport(v.id, v.node)]) } },
   { t: 'Efterfest hos grannen', b: 'Du smiter över till grannens kasino.', f: async t => { t.node = NEIGHBOUR + 1; await W.teleport(t.id, t.node); await casino(t) } },
-  { t: 'Någon har rökt inne', b: 'Peka ut ett lag. De får tio sekunder på sig att neka.', f: async t => { const v = await chooseTeam(t, 'Vilka har rökt inne?', '', '#2fbf71', 'chans'); const ok = await ask({ title: 'Tror ni på dem?', who: S.teams.filter(o => o !== t && o !== v), body: `${esc(v.name)} nekar i tio sekunder. Rummet avgör.`, icon: 'ljug', tone: '#a04bff', options: [{ label: 'Oskyldiga', sub: `${esc(t.name)} betalar 80 000 kr`, value: true }, { label: 'Skyldiga', sub: `${esc(v.name)} betalar 80 000 kr`, value: false }] }); ok ? move(t, v, 80 * K) : move(v, t, 80 * K) } },
+  { t: 'Någon har rökt inne', b: 'Peka ut ett lag. De får tio sekunder på sig att neka.', f: async t => { const v = await chooseTeam(t, 'Vilka har rökt inne?', '', '#2fbf71', 'chans'); const ok = await ask({ title: 'Tror ni på dem?', body: `${esc(v.name)} nekar i tio sekunder. Rummet avgör.`, icon: 'ljug', tone: '#a04bff', options: [{ label: 'Oskyldiga', sub: `${esc(t.name)} betalar 80 000 kr`, value: true }, { label: 'Skyldiga', sub: `${esc(v.name)} betalar 80 000 kr`, value: false }] }); ok ? move(t, v, 80 * K) : move(v, t, 80 * K) } },
 ]
 async function chance(t) {
   const c = deal('cards', CARDS)
@@ -497,9 +462,9 @@ const GAMES = {
     name: 'All in', tone: '#2b8cff', text: 'Ni får veta ämnet och satsar egna pengar. Sedan kommer frågan. Rätt svar ger tillbaka dubbelt. Fel svar går till banken.',
     async play() {
       const [q, opts, right, why, cat] = deal('questions', QUESTIONS)
-      const bets = await grid({ title: `Ämne: ${cat}`, body: 'Hur mycket vågar ni satsa?', icon: 'bank', tone: this.tone, teams: S.teams, confirm: 'Lås satsningarna', mob: { body: t => `Hur mycket vågar ni satsa? Ni har ${kr(t.cash)}.` }, start: () => 0, options: t => [...[0, 50, 100, 200].map(b => ({ label: b ? b + ' 000' : 'Inget', value: b * K, disabled: b * K > t.cash })), { label: 'Allt', value: t.cash || -1, disabled: !t.cash }] })
+      const bets = await grid({ title: `Ämne: ${cat}`, body: 'Hur mycket vågar ni satsa?', icon: 'bank', tone: this.tone, teams: S.teams, confirm: 'Lås satsningarna', start: () => 0, options: t => [...[0, 50, 100, 200].map(b => ({ label: b ? b + ' 000' : 'Inget', value: b * K, disabled: b * K > t.cash })), { label: 'Allt', value: t.cash || -1, disabled: !t.cash }] })
       const list = `<ol class="answers">${opts.map(o => `<li>${o}</li>`).join('')}</ol>`
-      const a = await fingers({ title: q, body: 'Prata ihop er tyst. Håll upp ett till fyra fingrar på tre.', tone: this.tone, teams: S.teams, max: 4, extra: list, confirm: 'Visa rätt svar', mob: { tv: 'Prata ihop er tyst och svara på mobilen.', body: () => 'Prata ihop er tyst.', labels: opts } })
+      const a = await fingers({ title: q, body: 'Prata ihop er tyst. Håll upp ett till fyra fingrar på tre.', tone: this.tone, teams: S.teams, max: 4, extra: list, confirm: 'Visa rätt svar' })
       await countIn(['Rätt svar är…', String(right + 1)], 1200)
       const w = a.map((x, i) => (x === right ? bets[i] : -bets[i])); w.forEach(x => { if (x < 0) S.pot -= x })
       await payout(opts[right], w, a.map(x => (x === right ? 'Rätt' : 'Svarade ' + esc(opts[x]))), this.tone)
@@ -510,10 +475,9 @@ const GAMES = {
     name: 'Dela eller stjäl', tone: '#a04bff', text: '', intro: () => `Potten är ${kr(100 * K * S.teams.length)}. Om alla delar får alla lika mycket. En ensam tjuv tar allt. Är tjuvarna fler går potten till dem som delade.`,
     async play() {
       const pot = 100 * K * S.teams.length
-      const far = allFar(S.teams)
-      await ask({ title: 'Först får ni förhandla', body: `Lova vad ni vill i 30 sekunder. Ljug gärna. ${far ? 'Sedan väljer alla i hemlighet på mobilen.' : 'Sedan visar alla samtidigt: öppen hand delar, knuten näve stjäl.'}`, icon: 'ljug', tone: this.tone, ready: far, options: [{ label: far ? 'Vi har pratat klart' : 'Räkna ner från tre' }] })
-      if (!far) await countIn()
-      const v = await grid({ title: far ? 'Dela eller stjäl?' : 'Vad visade ni?', mob: { title: () => 'Dela eller stjäl?', body: () => 'Ingen annan ser vad ni väljer.' }, tone: this.tone, icon: 'ljug', teams: S.teams, confirm: 'Visa resultatet', options: () => [{ label: 'Dela', value: 0 }, { label: 'Stjäl', value: 1 }] })
+      await ask({ title: 'Först får ni förhandla', body: 'Lova vad ni vill i 30 sekunder. Ljug gärna. Sedan visar alla samtidigt: öppen hand delar, knuten näve stjäl.', icon: 'ljug', tone: this.tone, options: [{ label: 'Räkna ner från tre' }] })
+      await countIn()
+      const v = await grid({ title: 'Vad visade ni?', tone: this.tone, icon: 'ljug', teams: S.teams, confirm: 'Visa resultatet', options: () => [{ label: 'Dela', value: 0 }, { label: 'Stjäl', value: 1 }] })
       const thieves = v.filter(Boolean).length, nice = v.length - thieves, share = x => Math.round(x / 10 / K) * 10 * K
       const w = v.map(x => (!thieves ? pot / v.length : thieves === 1 ? (x ? pot : 0) : x ? 0 : share(pot / nice)))
       if (thieves === 1) S.teams[v.indexOf(1)].bluff += 1
@@ -539,7 +503,7 @@ const GAMES = {
   skap: {
     name: 'Tre kassaskåp', tone: '#0f7a5a', text: 'Skåp 1 har 100 000 kr, skåp 2 har 200 000 kr och skåp 3 har 400 000 kr. Är ni ensamma om ert skåp får ni pengarna. Väljer flera samma skåp går larmet.',
     async play() {
-      const f = await fingers({ title: 'Vilket skåp?', body: 'Ni får gärna berätta vilket ni tänker ta. Det behöver inte vara sant.', icon: 'kupp', tone: this.tone, teams: S.teams, max: 3, mob: { labels: ['Skåp 1, 100 000 kr', 'Skåp 2, 200 000 kr', 'Skåp 3, 400 000 kr'], body: () => 'Är fler på samma skåp går larmet.' }, extra: '<div class="facts"><div><b>Skåp 1</b>100 000 kr</div><div><b>Skåp 2</b>200 000 kr</div><div><b>Skåp 3</b>400 000 kr</div></div>', confirm: 'Öppna skåpen' })
+      const f = await fingers({ title: 'Vilket skåp?', body: 'Ni får gärna berätta vilket ni tänker ta. Det behöver inte vara sant.', icon: 'kupp', tone: this.tone, teams: S.teams, max: 3, extra: '<div class="facts"><div><b>Skåp 1</b>100 000 kr</div><div><b>Skåp 2</b>200 000 kr</div><div><b>Skåp 3</b>400 000 kr</div></div>', confirm: 'Öppna skåpen' })
       await countIn(['Öppna…', 'Nu!'], 900)
       await payout('Skåpen är öppna', f.map(x => (f.filter(y => y === x).length === 1 ? [100, 200, 400][x] * K : 0)), f.map(x => `Skåp ${x + 1}` + (f.filter(y => y === x).length > 1 ? ', larmet gick' : '')), this.tone)
     },
@@ -576,7 +540,7 @@ async function minigame() {
   W.partyView(); hud()
   const key = deal('games', ['tio', 'skap', 'allin', 'pumpa', 'dela', 'allin', 'smallaren', 'korken'])
   const g = GAMES[key]
-  await ask({ title: g.name, body: g.intro ? g.intro() : g.text, tone: g.tone, wide: g.keys, extra: g.keys ? `<div class="keyrow">${S.teams.map((t, i) => `<div style="--t:${t.color}"><b>${KEYS[i]}</b>${esc(t.name)}</div>`).join('')}</div>` : '', ready: true, options: [{ label: 'Vi är redo' }] })
+  await ask({ title: g.name, body: g.intro ? g.intro() : g.text, tone: g.tone, wide: g.keys, extra: g.keys ? `<div class="keyrow">${S.teams.map((t, i) => `<div style="--t:${t.color}"><b>${KEYS[i]}</b>${esc(t.name)}</div>`).join('')}</div>` : '', options: [{ label: 'Vi är redo' }] })
   if (g.keys && key !== 'pumpa') await countIn()
   await g.play()
 }
@@ -618,7 +582,7 @@ async function loop() {
     else {
       const avg = S.played / S.round, left = S.minutes * 60 * K - S.played
       if ((S.round >= 3 && left < avg * 2.5) || S.hurry) S.last = 2
-      if (S.last) { save(); hud(); await ask({ title: 'Snart är det tolvslag', who: S.teams, body: `Två varv kvar. Klirr och klant är värda dubbelt. ${esc(ranked()[0].name)} leder just nu.`, icon: 'chans', tone: '#ff4fa3' }) }
+      if (S.last) { save(); hud(); await ask({ title: 'Snart är det tolvslag', body: `Två varv kvar. Klirr och klant är värda dubbelt. ${esc(ranked()[0].name)} leder just nu.`, icon: 'chans', tone: '#ff4fa3' }) }
     }
     save(); hud()
   }
@@ -636,14 +600,14 @@ async function copy(b) {
 }
 function mobiles() {
   const d = $('#rules')
-  d.innerHTML = `<h2>Mobiler</h2><div class="join">${phones.qr()}<div><p>Skanna och välj lag. Det går att hoppa in när som helst.</p><button data-copy>Kopiera länk</button></div></div><div class="rows">${S.teams.map(t => `<div class="line">${tag(t)}<span class="what">${phones.has(t.id) ? 'Styrs med mobil' : 'Spelar vid TV:n'}</span></div>`).join('')}</div><div class="buttons"><button class="go">Stäng</button></div>`
+  d.innerHTML = `<h2>Mobiler</h2><div class="join">${phones.qr()}<div><p>Skanna och välj lag. Det går att hoppa in när som helst.</p><button data-copy>Kopiera länk</button></div></div><div class="rows">${S.teams.map(t => `<div class="line">${tag(t)}<span class="what">${phones.has(t.id) ? 'Mobil ansluten' : 'Ingen mobil'}</span></div>`).join('')}</div><div class="buttons"><button class="go">Stäng</button></div>`
   d.querySelector('.go').onclick = () => d.close()
   d.querySelector('[data-copy]').onclick = e => copy(e.currentTarget)
   d.showModal()
 }
 function rules() {
   const d = $('#rules')
-  d.innerHTML = `<h2>Så spelar ni</h2><p>Flest guldskumpor vid tolvslaget vinner. Vid lika avgör pengarna. En guldskumpa kostar ${kr(PRICE)} och köps när ni går förbi den.</p><p>Efter varje varv spelar alla ett minispel om pengar. Spelet håller koll på tiden och säger till när det är två varv kvar.</p><p>Håll ett finger nära er knapp. När en blixt slår ner gäller det alla lag, även när det inte är er tur. Knappen står på ert lagkort. Läs innan ni trycker!</p><p>Ryktet säger att det går att klicka på fler saker på brädet än man tror, innan man slår tärningen. Tre av dem riggar slaget.</p><div class="legend">${Object.entries(TYPES).map(([, t], i) => `<div><span style="background:${t.color};color:${t.ink}">${icon(Object.keys(TYPES)[i])}</span><p><b>${t.name}</b>${t.text}</p></div>`).join('')}</div><button class="go">Stäng</button>`
+  d.innerHTML = `<h2>Så spelar ni</h2><p>Flest guldskumpor vid tolvslaget vinner. Vid lika avgör pengarna. En guldskumpa kostar ${kr(PRICE)} och köps när ni går förbi den.</p><p>Efter varje varv spelar alla ett minispel om pengar. Spelet håller koll på tiden och säger till när det är två varv kvar.</p><p>Säg högt vad ni vill göra, så trycker domaren. Mobilen är bara till för hemligheter och snabba tryck.</p><p>Håll ett finger nära er knapp. När en blixt slår ner gäller det alla lag, även när det inte är er tur. Knappen är mobilen, eller bokstaven på ert lagkort. Läs innan ni trycker!</p><p>Ryktet säger att det går att klicka på fler saker på brädet än man tror, innan man slår tärningen. Tre av dem riggar slaget.</p><div class="legend">${Object.entries(TYPES).map(([, t], i) => `<div><span style="background:${t.color};color:${t.ink}">${icon(Object.keys(TYPES)[i])}</span><p><b>${t.name}</b>${t.text}</p></div>`).join('')}</div><button class="go">Stäng</button>`
   d.querySelector('.go').onclick = () => d.close()
   d.showModal()
 }
@@ -655,7 +619,7 @@ async function gradeNames(names) {
   const extra = results(S.teams.map((t, i) => [t, words(i), vice[i] ? 100 * K : 0]))
   S.teams.forEach((t, i) => { if (vice[i]) t.cash += 100 * K })
   hud(); n ? sfx.win() : sfx.lose()
-  await ask({ title: 'Lagnamnen är rättade', who: S.teams, body: n ? 'Vi letade efter dekadens. Sprit, cigg och dåliga beslut ger 100 000 kr.' : 'Vi letade efter dekadens och hittade ingen. Skärpning.', icon: 'chans', tone: '#ff4fa3', wide: true, extra })
+  await ask({ title: 'Lagnamnen är rättade', body: n ? 'Vi letade efter dekadens. Sprit, cigg och dåliga beslut ger 100 000 kr.' : 'Vi letade efter dekadens och hittade ingen. Skärpning.', icon: 'chans', tone: '#ff4fa3', wide: true, extra })
 }
 
 let rename = null
@@ -666,7 +630,7 @@ function setup() {
   const img = i => (portraits[pieces[i] + i] ??= W.portrait(pieces[i], COLORS[i]))
   const el = $('#setup')
   lobby = () => ({ lobby: true, teams: Array.from({ length: count }, (_, i) => ({ name: names[i], color: COLORS[i], piece: pieces[i] })) })
-  const role = i => phones.has(i) ? 'styrs med mobil' : `spelar som ${W.PIECE_NAMES[pieces[i]]}`
+  const role = i => phones.has(i) ? 'mobil ansluten' : `spelar som ${W.PIECE_NAMES[pieces[i]]}`
   const marks = () => { if (el.isConnected) el.querySelectorAll('[data-role]').forEach(x => { x.textContent = role(Number(x.dataset.role)); x.classList.toggle('far', phones.has(Number(x.dataset.role))) }) }
   phones.watch(marks)
   rename = (i, name) => { if (i < count) { names[i] = name; const f = el.querySelector(`[data-name="${i}"]`); if (f) f.value = name; phones.pulse() } }
@@ -675,7 +639,7 @@ function setup() {
       <div class="field"><h3>Antal lag</h3><div class="seg">${[2, 3, 4, 5, 6].map(n => `<button data-count="${n}" class="${n === count ? 'on' : ''}">${n}</button>`).join('')}</div></div>
       <div class="field"><h3>Speltid</h3><div class="seg">${[40, 50, 60].map(n => `<button data-min="${n}" class="${n === minutes ? 'on' : ''}">${n} min</button>`).join('')}</div></div>
       <div class="lineup">${Array.from({ length: count }, (_, i) => `<div class="entry" style="--t:${COLORS[i]}"><button data-piece="${i}" aria-label="Byt gubbe"><img src="${img(i)}" alt="${W.PIECE_NAMES[pieces[i]]}"></button><div><input maxlength="20" data-name="${i}" value="${esc(names[i])}" placeholder="Välj lagnamn" autocomplete="off" spellcheck="false" aria-label="Namn på lag ${i + 1}, spelar som ${W.PIECE_NAMES[pieces[i]]}"><span data-role="${i}" class="${phones.has(i) ? 'far' : ''}">${role(i)}</span></div></div>`).join('')}</div>
-      <div class="join">${phones.enabled ? phones.qr() : ''}<div>${phones.enabled ? '<p><b>Mobilen är er kontroll.</b> Skanna och välj lag, en mobil per lag räcker. Lag utan mobil spelar vid TV:n.</p>' : ''}<div class="buttons"><button class="go" data-start>Starta spelet</button>${saved ? '<button data-resume>Fortsätt förra spelet</button>' : ''}<button data-rules>Regler</button>${phones.enabled ? '<button data-copy>Kopiera länk</button>' : ''}</div></div></div></div>`
+      <div class="join">${phones.enabled ? phones.qr() : ''}<div>${phones.enabled ? '<p><b>Mobilen är er knapp.</b> Skanna och välj lag. Den visar hemligheter och används när det gäller att vara snabb. Domaren sköter resten här.</p>' : ''}<div class="buttons"><button class="go" data-start>Starta spelet</button>${saved ? '<button data-resume>Fortsätt förra spelet</button>' : ''}<button data-rules>Regler</button>${phones.enabled ? '<button data-copy>Kopiera länk</button>' : ''}</div></div></div></div>`
     phones.pulse()
   }
   el.addEventListener('input', e => { const i = e.target.dataset.name; if (i) { names[i] = e.target.value; phones.pulse() } })
@@ -692,7 +656,7 @@ function setup() {
       begin({ teams: Array.from({ length: count }, (_, i) => ({ name: names[i].trim() || NAMES[i], piece: pieces[i], color: COLORS[i], cash: 300 * K, bottles: 0, items: [], node: 0, bluff: 0, klant: 0, woozy: false })), minutes, played: 0, round: 0, turn: 0, last: 0, phase: 'turn', pot: 100 * K, ljug: 0, bottle: 12, decks: {} })
       await gradeNames(names)
       W.focusNode(S.bottle)
-      await ask({ title: 'Där är guldskumpan', who: S.teams, body: `Den kostar ${kr(PRICE)}. Alla börjar i hallen med ${kr(300 * K)}. Flest guldskumpor vid tolvslaget vinner. Lär er knappen på ert lagkort. Den behövs när ni minst anar det.`, icon: 'bottle', tone: '#ffc531', options: [{ label: 'Nu kör vi' }] })
+      await ask({ title: 'Där är guldskumpan', body: `Den kostar ${kr(PRICE)}. Alla börjar i hallen med ${kr(300 * K)}. Flest guldskumpor vid tolvslaget vinner. Ha mobilen framme. Knappen behövs när ni minst anar det.`, icon: 'bottle', tone: '#ffc531', options: [{ label: 'Nu kör vi' }] })
       loop()
     }
   })

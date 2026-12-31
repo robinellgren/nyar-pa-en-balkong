@@ -36,12 +36,12 @@ export const midLine = bez(outer[5], { x: 6, z: 1 }, { x: -6, z: 5 }, outer[20])
 export const neighbourLine = bez(outer[21], { x: -30, z: -1 }, { x: -28, z: 18 }, outer[25])
 
 const outerTypes = [
-  'start', 'blue', 'chans', 'ljug', 'blue', 'blue', 'ljug',
-  'red', 'bar', 'blue', 'ljug', 'kupp', 'blue', 'chans',
-  'bank', 'blue', 'red', 'ljug', 'blue', 'kasino', 'blue',
-  'blue', 'ljug', 'kupp', 'bar', 'chans', 'ljug', 'red',
+  'start', 'blue', 'chans', 'ljug', 'charad', 'blue', 'ljug',
+  'red', 'bar', 'blue', 'charad', 'kupp', 'blue', 'chans',
+  'bank', 'blue', 'red', 'ljug', 'charad', 'kasino', 'blue',
+  'blue', 'ljug', 'kupp', 'bar', 'chans', 'charad', 'red',
 ]
-const midTypes = ['red', 'ljug', 'blue', 'kasino', 'red', 'kupp', 'chans', 'blue']
+const midTypes = ['red', 'ljug', 'blue', 'kasino', 'red', 'kupp', 'chans', 'charad']
 const neighbourTypes = ['blue', 'kasino', 'ljug', 'blue', 'chans', 'blue']
 
 export const NODES = outer.map((p, i) => ({ ...p, id: i, type: outerTypes[i], next: [(i + 1) % COUNT] }))
@@ -80,6 +80,7 @@ export const TYPES = {
   ljug: { name: 'Ljug', color: '#a04bff', ink: '#ffffff', text: 'Ljug bra och tjäna pengar på det.' },
   kupp: { name: 'Kupp', color: '#1c1830', ink: '#ffd34d', text: 'Råna ett annat lag.' },
   kasino: { name: 'Kasino', color: '#0f7a5a', ink: '#ffd34d', text: 'Avslöja en dealer som kanske ljuger.' },
+  charad: { name: 'Charader', color: '#ff8a3d', ink: '#2a1745', text: 'En mimar, resten av laget gissar. Varje rätt ger 40 000 kr.' },
   bank: { name: 'Banken', color: '#ffc531', ink: '#2a1745', text: 'Gå förbi och sätt in 50 000 kr. Stanna här och ta hela potten.' },
   bar: { name: 'Baren', color: '#ff7fb6', ink: '#2a1745', text: 'Köp fuskgrejer när du går förbi.' },
 }
@@ -93,6 +94,7 @@ export const ICONS = {
   bar: 'M2 2.500h20l-8.300 10v6.700H18V22H6v-2.800h4.300v-6.700zM7.400 5.300l2 2.500h5.200l2-2.500z',
   ljug: 'M3 3.500c6 2 12 2 18 0 1.300 9.500-1.800 17.800-9 19C4.800 21.300 1.700 13 3 3.500zM6.300 10.200c1.100 1.900 3.500 1.900 4.600 0-1.100-1.700-3.500-1.700-4.600 0zm6.800 0c1.100 1.900 3.500 1.900 4.600 0-1.100-1.700-3.500-1.700-4.600 0zM7.500 14.500c.7 4.600 8.300 4.600 9 0-2.800 1.300-6.200 1.300-9 0z',
   kupp: 'M.8 8.600C4.500 5.400 9 6 12 8.200c3-2.200 7.500-2.800 11.200.4.200 5.700-2.800 9.200-6.300 9.200-2.400 0-3.400-2-4.900-2s-2.500 2-4.900 2c-3.500 0-6.500-3.500-6.300-9.200zM5.300 11.700c.9 2 3.600 2.200 4.700.4-1-1.500-3.400-1.900-4.700-.4zm8.700.4c1.100 1.800 3.800 1.600 4.700-.4-1.300-1.500-3.700-1.100-4.700.4z',
+  charad: 'M12 1.400a3.200 3.200 0 1 1 0 6.400a3.200 3.200 0 1 1 0-6.400zM2.200 4.700l2.600-1.500 3.600 5.900h7.200l3.600-5.900 2.600 1.500-4.800 7.800v10.300h-3.300v-6.300h-3.400v6.300H7V12.500z',
   start: 'M4.500 1.500h2.800v21H4.500zM9 3h12.500l-3.800 5 3.800 5H9z',
   bottle: 'M9.800 1h4.400v5.300c0 2.200 3.300 3.200 3.300 7.200v7.700c0 1-.8 1.800-1.800 1.800H8.300c-1 0-1.800-.8-1.800-1.800v-7.700c0-4 3.300-5 3.300-7.200z',
   dubbel: 'M2.500 2h10A1.500 1.500 0 0 1 14 3.500v10a1.500 1.500 0 0 1-1.500 1.500h-10A1.500 1.500 0 0 1 1 13.500v-10A1.500 1.500 0 0 1 2.500 2zM5.800 8.500a1.700 1.700 0 1 0 3.400 0 1.700 1.700 0 1 0-3.400 0zM16 9h5.500A1.500 1.500 0 0 1 23 10.500v10a1.500 1.500 0 0 1-1.500 1.500h-10a1.500 1.500 0 0 1-1.500-1.500V17h3a3 3 0 0 0 3-3z',

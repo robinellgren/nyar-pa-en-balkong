@@ -107,3 +107,21 @@ export function decadent(name) {
   const n = name.toLowerCase().normalize('NFC')
   return spelled(n) || spelled(n.replace(/[013457](?=[a-zåäö])|(?<=[a-zåäö])[013457]/g, x => LEET[x])) || PARTS.some(p => n.replace(/[^a-zåäöé]/g, '').includes(p))
 }
+
+export const MIME = [
+  'Öppna champagne', 'Sista bussen hem', 'Tappade nycklarna', 'Bakfull på jobbet', 'Limbo', 'Karaoke',
+  'Dansa tryckare', 'Snubbla på mattan', 'Kissnödig i kö', 'Nyårskyss', 'Raket som inte tänder', 'Tomtebloss',
+  'Hångla i hissen', 'Rulla en cigarett', 'Snusa', 'Shota tequila', 'Vinprovning', 'Dörrvakt',
+  'Falskt leg', 'Spy bakom en buske', 'Ringa exet', 'Somna på festen', 'Kräftskiva', 'Äta räkor',
+  'Fondue', 'Surströmming', 'Sushi med pinnar', 'Baka bröd', 'Diska', 'Montera en byrå från Ikea',
+  'Byta blöja', 'Parkera en för stor bil', 'Köra moped', 'Åka rulltrappa', 'Fastna i hissdörren', 'Flyga charter',
+  'Säkerhetskontrollen på flygplatsen', 'Bada isvak', 'Bastu', 'Åka pulka', 'Skridskor', 'Slalom',
+  'Curling', 'Sumobrottning', 'Tyngdlyftning', 'Yoga', 'Boxas', 'Golf',
+  'Bugga', 'Balett', 'Spela trummor', 'Luftgitarr', 'Dirigent', 'Dj',
+  'Michael Jackson', 'Elvis', 'Kungen vinkar', 'Statsministern håller tal', 'James Bond', 'Titanic',
+  'Spindelmannen', 'Ett spöke', 'En zombie', 'En tiger', 'En pingvin', 'En giraff',
+  'En krabba', 'En mås som stjäl glass', 'En hund som skakar sig', 'En katt som inte vill bada', 'Byta glödlampa', 'Klippa gräset',
+  'Meta gädda', 'Mjölka en ko', 'Gå på lina', 'Trolla fram en kanin', 'Bankrån', 'Smyga hem klockan fem',
+  'Lyfta på hatten', 'Hitta en tjuga på gatan', 'Selfie', 'Tappa mobilen i toaletten', 'Vaxa benen', 'Raka sig',
+  'Ta på för trånga jeans', 'Gå i höga klackar', 'Frieri', 'Bröllopstal', 'Kasta brudbuketten', 'Föda barn',
+]

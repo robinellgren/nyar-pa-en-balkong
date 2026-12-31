@@ -1,6 +1,6 @@
 import * as W from './scene.js'
 import { NODES, TYPES, ICONS, JUNCTIONS, BOTTLE_SPOTS, NEIGHBOUR, distance } from './board.js'
-import { QUESTIONS, STORIES, RED_REASONS, BLUE_REASONS, PITCH, CASES, QUIPS, decadent } from './content.js'
+import { QUESTIONS, STORIES, RED_REASONS, BLUE_REASONS, PITCH, CASES, QUIPS, MIME, decadent } from './content.js'
 import { sfx, toggleMute, isMuted } from './sound.js'
 import * as phones from './mobiler.js'
 import { validRoom } from './lank.js'
@@ -334,6 +334,7 @@ async function land(t) {
   if (type === 'bank') await bank(t)
   if (type === 'chans') await chance(t)
   if (type === 'kasino') await casino(t)
+  if (type === 'charad') await charades(t)
   if (type === 'kupp') await heist(t)
   if (type === 'ljug') { S.ljug++; S.ljug % 2 ? await suitcase(t) : await story(t) }
 }
@@ -397,6 +398,37 @@ async function story(t) {
   rows.push([t, earned ? 'Lurade ' + rows.filter(r => r[2] <= 0).length : 'Lurade ingen', earned])
   hud(); earned ? sfx.win() : sfx.lose()
   await ask({ title: lie ? 'Rent ljug!' : 'Det var faktiskt sant!', body: earned ? 'Den som gick på det betalar.' : 'Alla såg rakt igenom.', icon: 'ljug', tone: '#a04bff', extra: results(rows) })
+}
+
+async function charades(t) {
+  const each = 40 * K * (doubled() ? 2 : 1), limit = 45, max = 10, far = phones.has(t.id)
+  await ask({ title: 'Charader!', body: `En i ${esc(t.name)} mimar, resten av laget gissar. ${far ? 'Mimaren håller lagets mobil, där står ordet.' : 'Mimaren tittar på TV:n. Gissarna står med ryggen mot den.'} Ni har ${limit} sekunder och varje rätt ger ${kr(each)}. Är ni ensamma i laget får alla andra gissa åt er.`, icon: 'charad', tone: '#ff8a3d', options: [{ label: 'Starta klockan' }] })
+  await countIn(['3', '2', '1', 'Mima!'])
+  const right = []
+  let word, card, here = !far, live = true, left = limit
+  const el = panel(`<div class="pot-big">${limit}</div><button class="word"></button><p class="got"></p><div class="buttons"><button class="go" data-w="ok">Rätt</button><button data-w="skip">Hoppa över</button></div>`, { tone: '#ff8a3d' })
+  const face = () => { el.querySelector('.word').textContent = here ? word : 'Ordet står på mobilen. Visa det här i stället'; el.querySelector('.word').classList.toggle('shown', here) }
+  const next = () => { card?.close(); word = deal('mime', MIME); card = phones.show([t.id], () => ({ kind: 'ord', title: 'Mima det här', word, shake: true })); face() }
+  const act = ok => {
+    if (!live) return
+    if (ok) { right.push(word); sfx.coin(); el.querySelector('.got').textContent = `${right.length} rätt. Senast: ${word}` } else sfx.click()
+    if (right.length === max) { left = 0; return }
+    next()
+  }
+  const key = e => { if (e.repeat) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(true) } if (e.key === 'ArrowRight') act(false) }
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.dataset.w) act(b.dataset.w === 'ok'); else if (!here) { here = true; face() } })
+  addEventListener('keydown', key); next()
+  const t0 = W.now()
+  await new Promise(res => { const stop = W.frames(() => {
+    const now = left && Math.max(0, Math.ceil(limit - (W.now() - t0) / 1000))
+    if (now !== left && now <= 5 && now) sfx.tick()
+    left = now; el.querySelector('.pot-big').textContent = now
+    if (!now) { stop(); res() }
+  }) })
+  live = false; removeEventListener('keydown', key); card.close(); sfx.pop(); el.remove()
+  const won = right.length * each
+  if (won) { pay(t, won, true); sfx.win(); W.cheer(t.id) } else { t.klant++; sfx.lose(); W.sulk(t.id) }
+  await ask({ title: right.length ? `${right.length} rätt!` : 'Ingen fattade något', body: right.length ? right.map(esc).join(', ') + '.' : `Ordet var ${esc(word)}.`, icon: 'charad', tone: right.length ? '#2fbf71' : '#f2384a', extra: results([[t, 'Charader', won]]) })
 }
 
 async function heist(t) {

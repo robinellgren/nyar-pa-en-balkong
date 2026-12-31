@@ -53,7 +53,7 @@ function receive(m) {
   if (done.has(m.p)) return
   done.add(m.p)
   const w = views.get(m.team)
-  if (w && w.v.id === m.v) w.press(m.team, m.x, m.n)
+  if (w && w.v.id === m.v) w.press?.(m.team, m.x, m.n)
 }
 export async function start(h) {
   hooks = h

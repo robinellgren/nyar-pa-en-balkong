@@ -55,7 +55,7 @@ function draw() {
   if (v?.id !== viewId) { viewId = v?.id ?? null; pumps = sent = 0; if (v?.shake) buzz(v.kind === 'knapp' ? [90, 50, 90] : 60) }
   if (pending && pending.v !== viewId) pending = null
   if (!v) paint('vila' + JSON.stringify([st.turn, st.end, t, !!pic(t)]), () => idle(t))
-  else paint(JSON.stringify(v), () => ({ knapp: button, pumpa: pump, smyg: secret })[v.kind](v))
+  else paint(JSON.stringify(v), () => ({ ord: mime, knapp: button, pumpa: pump, smyg: secret })[v.kind](v))
 }
 function paint(key, fn) { if (key === drawn) return; drawn = key; view.className = ''; fn() }
 
@@ -86,6 +86,10 @@ function button(v) {
   view.innerHTML = `<button class="hit"><b>TRYCK</b><span>${esc(v.title)}</span></button>`
   const b = view.querySelector('.hit')
   b.addEventListener('pointerdown', e => { e.preventDefault(); if (b.classList.contains('down')) return; press(0); b.classList.add('down'); b.innerHTML = '<b>Tryckt</b><span>Titta på TV:n!</span>' })
+}
+function mime(v) {
+  view.onclick = null; view.className = 'full mime'
+  view.innerHTML = `<h3>${esc(v.title)}</h3><b>${esc(v.word)}</b><p>Nicka när de gissar rätt, så trycker domaren.</p>`
 }
 function pump() {
   view.onclick = null; view.className = 'full'

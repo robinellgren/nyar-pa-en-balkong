@@ -184,3 +184,5 @@ body:has(#stage .panel:not(.low,.away)) :is(.steps,.quip){visibility:hidden}
 .flag{position:fixed;left:0;top:0;z-index:2;pointer-events:none;background:var(--gold);border:3px solid var(--ink);border-radius:12px;padding:4px 12px;font:400 19px/1.2 "Lilita One"}
 .look{margin:18px auto 0;font-size:16px;padding:8px 16px;border-radius:12px;box-shadow:0 3px 0 var(--ink)}
 .panel.away{align-self:end;width:auto;padding:0;background:none;border:0;box-shadow:none;overflow:visible;margin-bottom:12px}.panel.away>:not(.look){display:none}.panel.away .look{margin:0;background:var(--gold);font-size:23px;padding:14px 28px;border-radius:16px;box-shadow:0 5px 0 var(--ink)}
+.word{width:100%;min-height:96px;margin-top:16px;font-size:20px}.word.shown{font-size:40px;background:var(--gold)}.got{min-height:28px;margin-top:14px;font-size:19px}
+.floater{z-index:2}

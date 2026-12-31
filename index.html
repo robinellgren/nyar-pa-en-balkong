@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nyår på en balkong</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="world"></canvas>
+<div id="teams"></div>
+<div id="clock"></div>
+<nav id="menu"><button data-m="mobiler">Mobiler</button><button data-m="regler">Regler</button><button data-m="ljud">Ljud på</button><button data-m="slut">Avrunda</button></nav>
+<main id="stage"></main>
+<div id="setup"></div>
+<dialog id="rules"></dialog>
+<dialog id="judge"></dialog>
+<script type="module" src="game.js"></script>
+</body>
+</html>
